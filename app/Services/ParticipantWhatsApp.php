@@ -9,7 +9,8 @@ class ParticipantWhatsApp
 {
     public static function enabled(): bool
     {
-        return filled(config('services.whatsapp.token'))
+        return config('services.whatsapp.auth_enabled')
+            && filled(config('services.whatsapp.token'))
             && filled(config('services.whatsapp.phone_id'))
             && filled(config('services.whatsapp.auth_template'));
     }

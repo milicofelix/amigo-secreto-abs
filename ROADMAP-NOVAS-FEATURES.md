@@ -7,22 +7,19 @@ Evoluir o projeto em quatro fases. Cada fase termina com critérios de aceite e 
 **Objetivo**  
 O convite abre o ingresso no grupo. O resultado individual exige a sessão da conta verificada que está vinculada ao participante.
 
-- [x] Permitir ingresso individual pelo e-mail ou WhatsApp autorizado e solicitação de ingresso por link geral, com aprovação do organizador.
+- [x] Permitir ingresso individual pelo e-mail autorizado e solicitação de ingresso por link geral, com aprovação do organizador.
 - [x] Vincular a conta verificada à participação. Registrar a vinculação e a troca de e-mail confirmada pelo titular. Exibir o estado da participação para o organizador.
 - [x] Autorizar o portal pela conta e pelo vínculo com o grupo. Preservar a navegação de leitura e a liberação coletiva.
 - [x] Separar validade do convite, sessão e recuperação. O convite vale por pelo menos 30 dias e até sete dias após a revelação, se esse prazo for maior. O link de e-mail vale 15 minutos, com uso único.
 - [x] Implementar a transição por grupo, com conferência prévia do contato e preservação dos pares.
 - [ ] Validar entrega real por e-mail em homologação antes de iniciar a vinculação de grupos de produção.
-- [x] Implementar o WhatsApp para ingresso, acesso e recuperação de quem não tem e-mail. Validar o fluxo com a API simulada.
-- [ ] Confirmar recebimento real de código pelo WhatsApp em homologação.
+- [x] Permitir que o organizador abra uma conversa no WhatsApp com o link e o código de ingresso preenchidos, para envio manual.
 
 ### Preparação e transição
 
-Novos grupos criados no painel usam identidade verificada por padrão. Antes de confirmar o sorteio, vincule todos os participantes e agende uma revelação coletiva futura. Configure os canais que serão usados. Com fila assíncrona, o e-mail usa `emails` e o WhatsApp usa a fila padrão. O transporte de e-mail em log serve para desenvolvimento. A migração de esquema mantém os grupos antigos no modo anterior.
+Novos grupos criados no painel usam identidade verificada por padrão. Antes de confirmar o sorteio, vincule todos os participantes e agende uma revelação coletiva futura. Configure a entrega por e-mail. Com fila assíncrona, o e-mail usa `emails`. O transporte de e-mail em log serve para desenvolvimento. A migração de esquema mantém os grupos antigos no modo anterior.
 
-Para habilitar o WhatsApp, configure `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` e `WHATSAPP_AUTH_TEMPLATE` no ambiente. Use um template de autenticação aprovado, com botão **Copiar código** e validade de cinco minutos. O idioma padrão é `pt_BR` e pode ser alterado com `WHATSAPP_AUTH_LANGUAGE`. A URL da API de autenticação pode ser ajustada com `WHATSAPP_AUTH_API_URL`. [Configuração do template na Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/authentication-templates/copy-code-button-authentication-templates)
-
-O participante solicita o código pelo próprio navegador e confirma nele. O código tem seis dígitos, vale cinco minutos, funciona uma vez e aceita até cinco tentativas. O titular pode adicionar ou alterar o celular em **Minha conta**.
+Em **Gerenciar convite**, use **Abrir conversa no WhatsApp** para compartilhar um convite individual quando houver um celular válido cadastrado. Confira o destinatário e toque em **Enviar** no WhatsApp. O participante confirma o ingresso pelo e-mail autorizado. Mantenha `WHATSAPP_AUTH_ENABLED=false` nesta versão.
 
 Em homologação, faça a transição com um grupo de teste. Para uma participação existente, um operador com acesso ao terminal deve conferir o contato diretamente com o titular e registrá-lo antes de o organizador emitir o novo convite.
 
@@ -30,7 +27,7 @@ Em homologação, faça a transição com um grupo de teste. Para uma participa�
 php artisan amigo-secreto:identidade-grupo ID_DO_GRUPO ID_DO_PARTICIPANTE CONTATO_CONFERIDO
 ```
 
-Use o e-mail conferido ou o celular com DDD ou código internacional. Esse passo encerra o acesso antigo daquela participação. Emita um novo convite individual no painel, confirme o vínculo usando o contato conferido e repita com os demais. Depois que todos estiverem vinculados, finalize a transição do grupo.
+Use o e-mail conferido. Esse passo encerra o acesso antigo daquela participação. Emita um novo convite individual no painel, confirme o vínculo usando o e-mail conferido e repita com os demais. Depois que todos estiverem vinculados, finalize a transição do grupo.
 
 ```bash
 php artisan amigo-secreto:identidade-grupo ID_DO_GRUPO --activate
@@ -47,7 +44,7 @@ O participante verificado acessa seu resultado. O organizador ou outra pessoa co
 2. Confirme a conta correta. Navegue pelo dashboard do grupo, pelo sorteio e pelo resultado individual. Antes do horário coletivo, confira se só aparece o próprio par.
 3. Abra o link geral em outra conta. Confira que a solicitação aparece no painel e que o dashboard só fica disponível após a aprovação.
 4. Teste a recuperação em outro navegador. Em um grupo migrado de teste, repita a tentativa por um código ou sessão antiga e confirme o acesso com a conta verificada.
-5. Cadastre um participante só com WhatsApp. Em uma janela anônima, abra o convite e escolha **Receber código pelo WhatsApp**. Tente primeiro um número diferente do autorizado. Em seguida, use o número correto e confirme no mesmo navegador com o código recebido. Saia e solicite outro código para recuperar a conta sem usar o convite.
+5. Cadastre um participante com e-mail e celular. Gere o convite e clique em **Abrir conversa no WhatsApp**. Confira o destinatário, o código e o link no rascunho. Envie para um número de teste, abra o link em uma janela anônima e confirme o ingresso pelo e-mail cadastrado.
 
 Commit sugerido — `git c "feat: vincula o resultado à conta verificada do participante"`
 
@@ -122,5 +119,7 @@ O organizador identifica quem confirmou e recebe orientação para resolver rest
 Commit sugerido — `git c "feat: adiciona confirmação, verificação de regras e lista de desejos"`
 
 ## Evoluções posteriores
+
+Reavaliar a autenticação por WhatsApp para participantes sem e-mail. O fluxo foi implementado com a API simulada e a opção fica desativada por padrão. Antes de desativá-la em um ambiente que já a utiliza, peça a quem entra só pelo celular que adicione um e-mail verificado em **Minha conta**.
 
 Avaliar chat anônimo, telão e IA depois de validar as quatro fases em uso real. O motor de sorteio continua na arquitetura atual com Laravel, Blade e PWA.

@@ -42,6 +42,7 @@ return [
     ],
 
     'whatsapp' => [
+        'auth_enabled' => env('WHATSAPP_AUTH_ENABLED', false),
         'token' => env('WHATSAPP_TOKEN'),
         'phone_id' => env('WHATSAPP_PHONE_ID'),
         'waba_id' => env('WHATSAPP_WABA_ID'),

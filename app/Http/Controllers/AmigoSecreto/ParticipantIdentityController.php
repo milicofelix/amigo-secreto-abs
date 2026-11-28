@@ -77,6 +77,7 @@ class ParticipantIdentityController extends Controller
 
     public function verifyPhone(Request $request, VerifiedParticipantIdentity $identities)
     {
+        abort_unless(ParticipantWhatsApp::enabled(), 503);
         $data = $request->validate([
             'otp' => ['required', 'string', 'regex:/\A[0-9]{6}\z/'],
             'name' => ['nullable', 'string', 'max:255'],

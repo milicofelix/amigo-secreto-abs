@@ -97,7 +97,12 @@ class ParticipantInvitation
         $hash = hash('sha256', $code);
 
         return Participant::withActiveInvite()->where('pwa_access_hash', $hash)->whereNull('identity_id')
-            ->where(fn ($query) => $query->whereNotNull('invite_identity_hash')->orWhereNotNull('invite_identity_phone_hash'))
+            ->where(function ($query) {
+                $query->whereNotNull('invite_identity_hash');
+                if (ParticipantWhatsApp::enabled()) {
+                    $query->orWhereNotNull('invite_identity_phone_hash');
+                }
+            })
             ->exists()
             || Group::where('join_invite_hash', $hash)->whereNotNull('participant_identity_required_at')
                 ->where('join_invite_expires_at', '>', now())->exists();
@@ -106,18 +111,19 @@ class ParticipantInvitation
     private function writeInvite(Participant $participant): string
     {
         $verified = $participant->requiresVerifiedIdentity();
+        $whatsAppEnabled = ParticipantWhatsApp::enabled();
         $expected = $participant->expected_identity_hash;
         $expectedPhone = $participant->expected_identity_phone_hash;
         if ($verified && !$expected && !$expectedPhone && !$participant->givenAssignments()->exists() && !$participant->receivedAssignments()->exists()) {
             $expected = $participant->email_lookup_hash;
             $expectedPhone = ParticipantPhone::lookupHash($participant->whatsapp);
         }
-        if ($verified && !$expected && !$expectedPhone) {
-            throw ValidationException::withMessages(['invite' => 'Cadastre um e-mail ou celular válido, ou autorize o contato legado pelo terminal.']);
+        if ($verified && !$expected && !$whatsAppEnabled) {
+            throw ValidationException::withMessages(['invite' => 'Cadastre ou autorize um e-mail do participante para emitir o convite. A confirmação é feita pelo e-mail.']);
         }
 
-        if ($verified && !$expected && !ParticipantWhatsApp::enabled()) {
-            throw ValidationException::withMessages(['invite' => 'Configure o WhatsApp de autenticação para emitir convites só com celular.']);
+        if ($verified && !$expected && !$expectedPhone) {
+            throw ValidationException::withMessages(['invite' => 'Cadastre um e-mail ou celular válido, ou autorize o contato legado pelo terminal.']);
         }
 
         $code = Str::random(self::CODE_LENGTH);
@@ -125,7 +131,7 @@ class ParticipantInvitation
             'pwa_access_hash' => hash('sha256', $code),
             'invite_code' => $code,
             'invite_identity_hash' => $expected,
-            'invite_identity_phone_hash' => $expectedPhone,
+            'invite_identity_phone_hash' => $whatsAppEnabled ? $expectedPhone : null,
             'invite_expires_at' => $verified ? $participant->group->inviteExpiration() : now()->addDays(30),
             ...self::CLEAR_RECOVERY,
         ])->save();

@@ -48,7 +48,7 @@ class VerifyLegacyParticipantIdentity extends Command
             }
 
             if ($phoneHash && !ParticipantWhatsApp::enabled()) {
-                return 'Configure o modelo de autenticação do WhatsApp antes de autorizar a transição pelo celular.';
+                return 'Informe o e-mail conferido com o titular. A confirmação por WhatsApp está desativada.';
             }
 
             $participant->forceFill(['expected_identity_hash' => $emailHash, 'expected_identity_phone_hash' => $phoneHash,

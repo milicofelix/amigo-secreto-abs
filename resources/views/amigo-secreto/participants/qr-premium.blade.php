@@ -28,7 +28,7 @@
     @endif
 
     @if ($verified && !$participant->identity_id)
-        <p>Este convite abre o ingresso. A pessoa precisa confirmar o contato autorizado para esta participação.</p>
+        <p>{{ $requiresEmail ? 'A pessoa precisa confirmar o ingresso pelo e-mail cadastrado.' : 'A pessoa precisa confirmar o contato autorizado para esta participação.' }}</p>
     @endif
 
     @if ($qr)
@@ -39,7 +39,12 @@
             <label for="invite-code">{{ $verified ? 'Código de ingresso' : 'Código de acesso' }}</label>
             <input id="invite-code" type="text" readonly value="{{ $code }}" spellcheck="false">
             <img class="qr" src="{{ $qr }}" alt="QR do convite">
-            <a class="button secondary" href="{{ $qr }}" download="convite-amigo-secreto.png">Baixar QR</a>
+            <div class="actions">
+                <a class="button secondary" href="{{ $qr }}" download="convite-amigo-secreto.png">Baixar QR</a>
+                @if ($whatsAppShareUrl)
+                    <a class="button secondary" href="{{ $whatsAppShareUrl }}" target="_blank" rel="noopener noreferrer">Abrir conversa no WhatsApp</a>
+                @endif
+            </div>
         </div>
     @elseif (!$needsReplacement && $participant->hasActiveInvite())
         <p class="notice">Este convite foi emitido no formato anterior. Você pode substituí-lo para obter um link que fica disponível nesta tela.</p>

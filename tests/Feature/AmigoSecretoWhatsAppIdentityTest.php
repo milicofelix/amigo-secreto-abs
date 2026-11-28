@@ -14,6 +14,26 @@ class AmigoSecretoWhatsAppIdentityTest extends TestCase
 {
     use HasOrganizerGroups, RefreshDatabase;
 
+    public function test_organizer_can_share_an_email_verified_invite_manually_with_whatsapp_auth_disabled(): void
+    {
+        $this->fakeWhatsApp();
+        config(['services.whatsapp.auth_enabled' => false]);
+        $this->signInOrganizer();
+        $group = $this->ownedGroup(['name' => 'Grupo de teste']);
+        $group->forceFill(['participant_identity_required_at' => now()])->save();
+        $member = $group->participants()->create(['name' => 'Ana', 'email' => 'ana@example.test', 'whatsapp' => '(11) 99999-0011']);
+        $code = app(ParticipantInvitation::class)->issue($member);
+
+        $this->get(route('participants.qr', [$group, $member]))->assertOk()
+            ->assertSee('Abrir conversa no WhatsApp')
+            ->assertViewHas('whatsAppShareUrl', fn ($url) => str_starts_with($url, 'https://wa.me/5511999990011?text=')
+                && str_contains(rawurldecode($url), route('participant.identity').'#ingresso='.$code));
+        $this->assertNull($member->fresh()->invite_identity_phone_hash);
+        $this->get(route('participant.identity'))->assertDontSee('Acesso pelo WhatsApp');
+        $this->post(route('participant.identity.whatsapp'), ['phone' => '11999990011', 'invite' => $code])->assertStatus(503);
+        Http::assertNothingSent();
+    }
+
     public function test_whatsapp_can_verify_and_recover_an_identity_without_email(): void
     {
         $this->fakeWhatsApp();
@@ -115,6 +135,7 @@ class AmigoSecretoWhatsAppIdentityTest extends TestCase
     private function fakeWhatsApp(): void
     {
         config([
+            'services.whatsapp.auth_enabled' => true,
             'services.whatsapp.auth_api_url' => 'https://graph.facebook.com/v27.0',
             'services.whatsapp.token' => 'segredo-ficticio',
             'services.whatsapp.phone_id' => '100',

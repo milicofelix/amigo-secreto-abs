@@ -14,6 +14,7 @@
     <form method="POST"
           action="{{ route('participants.update', [$group, $participant]) }}"
           enctype="multipart/form-data"
+          data-track-changes
           class="as-panel">
 
         @csrf

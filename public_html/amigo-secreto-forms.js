@@ -19,6 +19,13 @@
             + (number.length > first ? '-' + number.slice(first) : '');
     }
 
+    function formatStoredPhone(value) {
+        if (!/^\+?[\d ().-]+$/.test(value)) return value;
+        const digits = value.replace(/\D/g, '');
+        const international = value.startsWith('55') && /^55\d{10,11}$/.test(digits);
+        return formatPhone(international ? '+' + digits : value);
+    }
+
     function parseAmount(value) {
         const amount = value.trim().replace(/^R\$\s*/, '');
         if (/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(amount)) {
@@ -49,12 +56,8 @@
     }
 
     document.querySelectorAll('[data-phone-br]').forEach((input) => {
-        if (/^\+?[\d ().-]+$/.test(input.value)) {
-            const saved = input.value;
-            const digits = saved.replace(/\D/g, '');
-            const international = saved.startsWith('55') && /^55\d{10,11}$/.test(digits);
-            input.value = formatPhone(international ? '+' + digits : saved);
-        }
+        const formatted = formatStoredPhone(input.value);
+        if (formatted !== input.value) input.value = formatted;
         input.addEventListener('beforeinput', (event) => {
             if (event.inputType !== 'insertText' || !/^\d$/.test(event.data ?? '')
                 || input.selectionStart !== input.selectionEnd) return;
@@ -89,6 +92,7 @@
             if (amount !== null) {
                 event.preventDefault();
                 input.value = formatAmount(amount);
+                input.dispatchEvent(new Event('input', { bubbles: true }));
             }
         });
     });
@@ -99,5 +103,44 @@
         input.addEventListener('invalid', () => {
             if (input.validity.typeMismatch) input.setCustomValidity('Informe um e-mail válido, como nome@exemplo.com.');
         });
+    });
+
+    function originalValue(field) {
+        if ('originalValue' in field.dataset) return field.dataset.originalValue;
+        if (field instanceof HTMLSelectElement) {
+            return Array.from(field.options).find((option) => option.defaultSelected)?.value ?? field.value;
+        }
+        return field.defaultValue;
+    }
+
+    function fieldValue(field, original = false) {
+        if (field.type === 'file') return original ? 0 : field.files.length;
+        if (field.type === 'checkbox' || field.type === 'radio') return original ? field.defaultChecked : field.checked;
+
+        const value = (original ? originalValue(field) : field.value).trim();
+        if (field.hasAttribute('data-brl')) return parseAmount(value) ?? value;
+        if (field.hasAttribute('data-phone-br')) return formatStoredPhone(value);
+        return value;
+    }
+
+    document.querySelectorAll('form[data-track-changes]').forEach((form) => {
+        const fields = Array.from(form.elements)
+            .filter((field) => field.name && field.matches('input:not([type="hidden"]), select, textarea') && !field.matches(':disabled'));
+        const baseline = fields.map((field) => fieldValue(field, true));
+        const submit = form.querySelector('button[type="submit"]');
+
+        function refresh() {
+            submit.disabled = !fields.some((field, index) => fieldValue(field) !== baseline[index]);
+        }
+
+        form.addEventListener('input', refresh);
+        form.addEventListener('change', refresh);
+        form.addEventListener('reset', () => requestAnimationFrame(refresh));
+        form.addEventListener('submit', (event) => {
+            refresh();
+            if (submit.disabled) event.preventDefault();
+        });
+        window.addEventListener('pageshow', refresh);
+        refresh();
     });
 })();

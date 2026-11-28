@@ -147,7 +147,7 @@
 
     <details class="as-panel" @if($errors->getBag('groupDetails')->any()) open @endif>
         <summary class="as-panel-summary">Dados e orçamento do grupo</summary>
-        <form method="POST" action="{{ route('groups.update', $group, absolute: false) }}" class="as-details-form">
+        <form method="POST" action="{{ route('groups.update', $group, absolute: false) }}" class="as-details-form" data-track-changes>
             @csrf @method('PUT')
             @include('amigo-secreto.groups._form')
             <div class="as-form-actions">
@@ -212,7 +212,8 @@
         @php
             $revealAt = $activeDraw ? $activeDraw->collectiveRevealAt() : $group->collective_reveal_at?->setTimezone($group->collective_reveal_timezone ?? config('app.timezone'));
             $zones = ['America/Sao_Paulo' => 'Brasília', 'America/Manaus' => 'Manaus', 'America/Rio_Branco' => 'Rio Branco', 'UTC' => 'UTC'];
-            $selectedZone = old('collective_reveal_timezone', $group->collective_reveal_timezone ?? config('app.timezone'));
+            $savedZone = $group->collective_reveal_timezone ?? config('app.timezone');
+            $selectedZone = old('collective_reveal_timezone', $savedZone);
         @endphp
         @if ($revealAt)
             <p class="mb-3">Agendada para {{ $revealAt->format('d/m/Y H:i') }} ({{ $revealAt->getTimezone()->getName() }}).</p>
@@ -220,18 +221,20 @@
             <p class="mb-3">Defina quando o organizador poderá ver todos os pares.</p>
         @endif
         @if (!$hasCompletedDraw || !$revealAt)
-            <form method="POST" action="{{ route('draw.schedule', $group) }}" class="flex flex-wrap items-end gap-3">
+            <form method="POST" action="{{ route('draw.schedule', $group) }}" class="flex flex-wrap items-end gap-3" data-track-changes>
                 @csrf
                 @method('PATCH')
                 <label class="block" for="collective-reveal-at">
                     Data e hora
                     <input id="collective-reveal-at" type="datetime-local" name="collective_reveal_at" required
                            value="{{ old('collective_reveal_at', $revealAt?->format('Y-m-d\TH:i')) }}"
+                           data-original-value="{{ $revealAt?->format('Y-m-d\TH:i') }}"
                            class="block border rounded p-2">
                 </label>
                 <label class="block" for="collective-reveal-timezone">
                     Fuso horário
-                    <select id="collective-reveal-timezone" name="collective_reveal_timezone" required class="block border rounded p-2">
+                    <select id="collective-reveal-timezone" name="collective_reveal_timezone" required class="block border rounded p-2"
+                            data-original-value="{{ $savedZone }}">
                         @foreach ($zones as $zone => $label)
                             <option value="{{ $zone }}" @selected($selectedZone === $zone)>{{ $label }}</option>
                         @endforeach
@@ -242,7 +245,7 @@
                         </optgroup>
                     </select>
                 </label>
-                <button class="rounded bg-indigo-600 px-4 py-2 text-white">Agendar revelação</button>
+                <button type="submit" class="rounded bg-indigo-600 px-4 py-2 text-white">Agendar revelação</button>
             </form>
         @endif
     </section>
