@@ -4,11 +4,10 @@
     function formatPhone(value) {
         const digits = value.replace(/\D/g, '');
         const plus = value.trimStart().startsWith('+');
-        const brazil = digits.startsWith('55') && (plus || digits.length > 11);
-        if (plus && !brazil) return '+' + digits;
-        if (digits.length > (brazil ? 13 : 11)) return value;
+        const brazil = plus && digits.startsWith('55');
+        if (plus && !brazil) return '+' + digits.slice(0, 15);
 
-        const national = brazil ? digits.slice(2) : digits;
+        const national = (brazil ? digits.slice(2) : digits).slice(0, 11);
         const prefix = brazil ? '+55 ' : '';
         if (!national) return prefix.trimEnd();
         if (national.length < 3) return prefix + '(' + national;
@@ -50,7 +49,20 @@
     }
 
     document.querySelectorAll('[data-phone-br]').forEach((input) => {
-        if (/^\+?[\d ().-]+$/.test(input.value)) input.value = formatPhone(input.value);
+        if (/^\+?[\d ().-]+$/.test(input.value)) {
+            const saved = input.value;
+            const digits = saved.replace(/\D/g, '');
+            const international = saved.startsWith('55') && /^55\d{10,11}$/.test(digits);
+            input.value = formatPhone(international ? '+' + digits : saved);
+        }
+        input.addEventListener('beforeinput', (event) => {
+            if (event.inputType !== 'insertText' || !/^\d$/.test(event.data ?? '')
+                || input.selectionStart !== input.selectionEnd) return;
+
+            const digits = input.value.replace(/\D/g, '');
+            const limit = input.value.startsWith('+') ? (digits.startsWith('55') ? 13 : 15) : 11;
+            if (digits.length >= limit) event.preventDefault();
+        });
         input.addEventListener('input', () => {
             if (/^\+?[\d ().-]*$/.test(input.value)) applyMask(input, formatPhone);
         });
