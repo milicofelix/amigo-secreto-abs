@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\AmigoSecreto;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\SaveSecretSantaGroup;
 use App\Models\AmigoSecreto\DrawEvent;
 use App\Models\AmigoSecreto\Group;
 use Illuminate\Http\Request;
@@ -36,16 +37,9 @@ class GroupController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function store(SaveSecretSantaGroup $request)
     {
-        $validated = $request->validate([
-            'name'           => 'required|string|max:255',
-            'description'    => 'nullable|string',
-            'budget_min'     => 'nullable|numeric',
-            'budget_max'     => 'nullable|numeric',
-            'event_date'     => 'nullable|date',
-            'event_location' => 'nullable|string|max:255',
-        ]);
+        $validated = $request->validated();
 
         $group = new Group($validated);
         $group->user()->associate($request->user());
@@ -84,28 +78,22 @@ class GroupController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, Group $group)
+    public function update(SaveSecretSantaGroup $request, Group $group)
     {
-        $validated = $request->validate([
-            'name'           => 'required|string|max:255',
-            'description'    => 'nullable|string',
-            'budget_min'     => 'nullable|numeric',
-            'budget_max'     => 'nullable|numeric',
-            'event_date'     => 'nullable|date',
-            'event_location' => 'nullable|string|max:255',
-        ]);
+        $validated = $request->validated();
 
         $group->withDrawLock(function (Group $locked) use ($validated) {
             if (array_key_exists('event_date', $validated) && $validated['event_date'] !== $locked->event_date
                 && $locked->draws()->active()->exists()) {
-                throw ValidationException::withMessages(['event_date' => 'A data do evento fica bloqueada após o sorteio.']);
+                throw ValidationException::withMessages(['event_date' => 'A data do evento fica bloqueada após o sorteio.'])
+                    ->errorBag('groupDetails');
             }
 
             $locked->update($validated);
         });
         $group->refresh();
 
-        return redirect()->route('groups.index', ['year' => $group->eventYear()])->with('success', 'Grupo atualizado com sucesso!');
+        return redirect()->route('groups.edit', $group)->with('success', 'Dados do grupo atualizados.');
     }
 
     public function scheduleReveal(Request $request, Group $group)

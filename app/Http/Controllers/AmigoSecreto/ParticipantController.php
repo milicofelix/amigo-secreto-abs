@@ -73,17 +73,34 @@ class ParticipantController extends Controller
 
     private function validateParticipant(Request $request): array
     {
-        return $request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
-            'whatsapp' => 'nullable|string',
+            'whatsapp' => ['bail', 'nullable', 'string', 'max:32', 'regex:/\A\+?[0-9 ().-]+\z/', function ($attribute, $value, $fail) {
+                $digits = preg_replace('/\D/', '', $value);
+                $length = strlen($digits);
+                if ($length < 8 || $length > 15 || (!str_starts_with($value, '+') && !in_array($length, [10, 11]) && !preg_match('/\A55[0-9]{10,11}\z/', $digits))) {
+                    $fail('Informe o DDD e o número, ou use + e o código do país.');
+                }
+            }],
             'wishlist' => 'nullable|string',
             'photo' => 'nullable|bail|image|max:2048',
         ], [
+            'name.required' => 'Informe o nome do participante.',
+            'email.email' => 'Informe um e-mail válido, como nome@exemplo.com.',
+            'whatsapp.regex' => 'Informe um telefone válido, como (11) 91234-5678.',
+            'whatsapp.max' => 'Informe o DDD e o número, ou use + e o código do país.',
             'photo.image' => 'Escolha novamente uma imagem válida em JPG, PNG, WebP, GIF ou BMP.',
             'photo.max' => 'A foto deve ter até 2 MB. Escolha uma imagem menor.',
             'photo.uploaded' => 'Não foi possível receber a foto. Selecione novamente uma imagem de até 2 MB.',
         ]);
+
+        if (isset($validated['whatsapp']) && strlen($validated['whatsapp']) > 20) {
+            $prefix = str_starts_with($validated['whatsapp'], '+') ? '+' : '';
+            $validated['whatsapp'] = $prefix.preg_replace('/\D/', '', $validated['whatsapp']);
+        }
+
+        return $validated;
     }
 
     public function destroy(Group $group, Participant $participant, VerifiedParticipantIdentity $identities)

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AmigoSecreto\Group;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\HasOrganizerGroups;
 use Tests\TestCase;
@@ -51,6 +52,35 @@ class AmigoSecretoFlowTest extends TestCase
         }
 
         $this->get(route('draw.show', 999999))->assertNotFound();
+    }
+
+    public function test_group_forms_save_brl_and_decimal_budget_values(): void
+    {
+        $this->signInOrganizer();
+        $this->get(route('groups.create'))->assertOk()->assertSee('Orçamento do presente');
+
+        $this->post(route('groups.store'), [
+            'name' => 'Grupo com orçamento',
+            'budget_min' => 'R$ 1.234,56',
+            'budget_max' => '2000.10',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $group = Group::sole();
+        $this->assertEquals(1234.56, $group->budget_min);
+        $this->assertEquals(2000.10, $group->budget_max);
+
+        $edit = route('groups.edit', $group);
+        $this->from($edit)->put(route('groups.update', $group), [
+            'name' => $group->name, 'budget_min' => 'R$ 300,00', 'budget_max' => 'R$ 100,00',
+        ])->assertRedirect($edit)->assertSessionHasErrorsIn('groupDetails', 'budget_max');
+        $this->get($edit)->assertSee('O valor máximo deve ser igual ou maior que o mínimo.');
+        $this->assertEquals(2000.10, $group->fresh()->budget_max);
+
+        $this->put(route('groups.update', $group), [
+            'name' => $group->name, 'budget_min' => '150,50', 'budget_max' => '300',
+        ])->assertRedirect($edit)->assertSessionHasNoErrors();
+        $this->assertEquals(150.50, $group->fresh()->budget_min);
+        $this->assertEquals(300, $group->fresh()->budget_max);
     }
 
     public function test_confirmation_appears_once_after_a_successful_draw(): void

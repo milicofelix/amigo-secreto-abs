@@ -2,21 +2,23 @@
 
 @section('page-title', 'Novo Participante')
 
-@section('content')
-<div class="max-w-3xl mx-auto px-4 mt-8">
+<x-amigo-secreto-form-assets />
 
-    <h1 class="text-2xl md:text-3xl font-bold mb-6 text-white">
+@section('content')
+<div class="as-form-page as-form-page-narrow">
+
+    <h1 class="as-form-title">
         ➕ Novo Participante — {{ $group->name }}
     </h1>
 
     <form method="POST" action="{{ route('participants.store', $group) }}" 
           enctype="multipart/form-data"
-          class="bg-white shadow rounded p-5">
+          class="as-panel">
         @csrf
         @include('amigo-secreto.participants._form')
 
-        <div class="mt-6">
-            <button type="submit" class="bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded w-full md:w-auto">
+        <div class="as-form-actions">
+            <button type="submit" class="as-button">
                 Adicionar
             </button>
         </div>

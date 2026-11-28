@@ -24,6 +24,7 @@
 
     {{-- CSS próprio (sempre atualizado no mobile) --}}
     <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ time() }}">
+    @stack('head')
 </head>
 
 <body class="bg-gray-100 text-gray-900 min-h-screen flex flex-col">

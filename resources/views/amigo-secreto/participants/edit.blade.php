@@ -2,17 +2,19 @@
 
 @section('page-title', 'Editar Participante')
 
-@section('content')
-<div class="max-w-3xl mx-auto px-4 mt-8">
+<x-amigo-secreto-form-assets />
 
-    <h1 class="text-2xl md:text-3xl font-bold mb-6 text-black">
+@section('content')
+<div class="as-form-page as-form-page-narrow">
+
+    <h1 class="as-form-title">
         ✏️ Editar Participante — {{ $group->name }}
     </h1>
 
     <form method="POST"
           action="{{ route('participants.update', [$group, $participant]) }}"
           enctype="multipart/form-data"
-          class="bg-white shadow rounded p-5">
+          class="as-panel">
 
         @csrf
         @method('PUT')
@@ -21,9 +23,9 @@
         @include('amigo-secreto.participants._form')
 
         {{-- Botão de submit --}}
-        <div class="mt-6 text-right">
+        <div class="as-form-actions">
             <button type="submit"
-                class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2 rounded w-full md:w-auto">
+                class="as-button">
                 💾 Atualizar
             </button>
         </div>
