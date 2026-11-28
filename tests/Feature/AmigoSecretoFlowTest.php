@@ -87,13 +87,13 @@ class AmigoSecretoFlowTest extends TestCase
     {
         $this->signInOrganizer();
         $group = $this->ownedGroup(['name' => 'Presente', 'event_date' => now()->addDays(2)->toDateString(), 'collective_reveal_at' => now()->addDays(2), 'collective_reveal_timezone' => config('app.timezone')]);
-        $group->participants()->create(['name' => 'Ana']);
+        $group->participants()->forceCreate(['name' => 'Ana', 'participation_status' => 'confirmed']);
 
         $this->post(route('draw.store', $group))
             ->assertSessionHas('error')
             ->assertSessionMissing('completed_draw_group_id');
 
-        $group->participants()->create(['name' => 'João']);
+        $group->participants()->forceCreate(['name' => 'João', 'participation_status' => 'confirmed']);
         $resultUrl = route('draw.show', $group);
         $editUrl = route('groups.edit', $group);
 

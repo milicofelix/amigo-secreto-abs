@@ -6,7 +6,16 @@ use Illuminate\Database\Eloquent\Model;
 
 class ParticipantJoinRequest extends Model
 {
-    protected $fillable = ['identity_id', 'name', 'status'];
+    protected $fillable = ['identity_id', 'name', 'status', 'whatsapp'];
+
+    protected $casts = ['whatsapp' => 'encrypted'];
+
+    protected $hidden = ['whatsapp'];
+
+    public static function isValidName(?string $name): bool
+    {
+        return $name !== null && !str_contains($name, '@') && preg_match('/\p{L}/u', $name) === 1;
+    }
 
     public function group()
     {

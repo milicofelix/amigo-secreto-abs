@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\User;
 
 class Group extends Model
@@ -82,6 +83,18 @@ class Group extends Model
     public function participants()
     {
         return $this->hasMany(Participant::class);
+    }
+
+    public function eligibleParticipants(): HasMany
+    {
+        return $this->participants()->where('participation_status', Participant::PARTICIPATION_CONFIRMED)
+            ->where(function (Builder $participants) {
+                $participants->whereNotNull('identity_id');
+                if (!$this->participant_identity_required_at) {
+                    $participants->orWhere(fn (Builder $legacy) => $legacy
+                        ->whereNull('expected_identity_hash')->whereNull('expected_identity_phone_hash'));
+                }
+            });
     }
 
     // 🔹 Um grupo pode ter várias restrições

@@ -8,6 +8,21 @@ use Illuminate\Contracts\Encryption\DecryptException;
 
 class Participant extends Model
 {
+    public const PARTICIPATION_PENDING = 'pending';
+
+    public const PARTICIPATION_CONFIRMED = 'confirmed';
+
+    public const PARTICIPATION_DECLINED = 'declined';
+
+    public function participationLabel(): string
+    {
+        return match ($this->participation_status) {
+            self::PARTICIPATION_CONFIRMED => 'Participação confirmada',
+            self::PARTICIPATION_DECLINED => 'Participação recusada',
+            default => 'Participação pendente',
+        };
+    }
+
     protected $fillable = [
         'group_id',
         'name',
@@ -59,6 +74,28 @@ class Participant extends Model
     public function identity()
     {
         return $this->belongsTo(ParticipantIdentity::class, 'identity_id');
+    }
+
+    public function contactEmail(): ?string
+    {
+        return $this->identity?->email ?? $this->email;
+    }
+
+    public function contactWhatsapp(): ?string
+    {
+        $verifiedPhone = $this->identity?->phone;
+
+        return $verifiedPhone ? '+'.$verifiedPhone : $this->whatsapp;
+    }
+
+    public function emailIsLocked(): bool
+    {
+        return (bool) ($this->identity_id || $this->invite_identity_hash || $this->expected_identity_hash);
+    }
+
+    public function whatsappIsLocked(): bool
+    {
+        return (bool) ($this->identity?->phone_hash || $this->invite_identity_phone_hash || $this->expected_identity_phone_hash);
     }
 
     // 🔒 Criptografa ao salvar
@@ -199,14 +236,14 @@ class Participant extends Model
 
     public function getMaskedWhatsappAttribute(): string
     {
-        $phone = $this->whatsapp;
-        if (!$phone) return '—';
+        $phone = $this->contactWhatsapp();
+        if (!$phone) return filled($this->getRawOriginal('whatsapp')) ? 'Número indisponível' : '—';
         return substr($phone, 0, 4) . str_repeat('*', 5) . substr($phone, -2);
     }
 
     public function getMaskedEmailAttribute(): string
     {
-        $email = $this->email;
+        $email = $this->contactEmail();
         if (!$email || !str_contains($email, '@')) return '—';
         [$user, $domain] = explode('@', $email);
         return substr($user, 0, 2) . '***@' . $domain;

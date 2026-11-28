@@ -66,7 +66,7 @@
                         <th scope="col" class="p-2 border">Nome</th>
                         <th scope="col" class="p-2 border">E-mail</th>
                         <th scope="col" class="p-2 border">WhatsApp</th>
-                        <th scope="col" class="p-2 border w-24 text-center">Ações</th>
+                        <th scope="col" class="p-2 border as-participant-actions-cell">Ações</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -77,27 +77,30 @@
                             @if ($p->identity_id)
                                 <small class="block text-green-700">Conta verificada</small>
                             @elseif ($group->participant_identity_required_at || $p->expected_identity_hash || $p->expected_identity_phone_hash)
-                                <small class="block text-gray-600">Aguardando confirmação</small>
+                                <small class="block text-gray-600">{{ $p->hasActiveInvite() ? 'Aguardando confirmação do contato' : 'Aguardando convite individual' }}</small>
                             @endif
+                            <small class="block {{ $p->participation_status === \App\Models\AmigoSecreto\Participant::PARTICIPATION_CONFIRMED ? 'text-green-700' : 'text-gray-600' }}">{{ $p->participationLabel() }}</small>
                         </td>
                         <td data-label="E-mail" class="p-2 border">{{ $p->masked_email }}</td>
-                        <td data-label="WhatsApp" class="p-2 border">
-                            {{ $p->whatsapp ? $p->masked_whatsapp : (filled($p->getRawOriginal('whatsapp')) ? 'Número indisponível' : '—') }}
-                        </td>
-                        <td data-label="Ações" class="p-2 border text-center">
-                            <div class="flex flex-wrap justify-center gap-2">
+                        <td data-label="WhatsApp" class="p-2 border">{{ $p->masked_whatsapp }}</td>
+                        <td data-label="Ações" class="p-2 border as-participant-actions-cell">
+                            <div class="as-participant-actions">
                                 <a href="{{ route('participants.qr', [$group, $p], absolute: false) }}"
-                                   class="as-row-action">Convite</a>
+                                   class="as-row-action" title="Gerenciar convite" aria-label="Gerenciar convite de {{ $p->name }}">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+                                </a>
                                 @unless ($hasCompletedDraw)
                                 <a href="{{ route('participants.edit', [$group, $p]) }}"
-                                class="as-row-action" aria-label="Editar {{ $p->name }}">Editar</a>
+                                   class="as-row-action" title="Editar participante" aria-label="Editar {{ $p->name }}">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15l-1 5Z"/></svg>
+                                </a>
 
                                 <form action="{{ route('participants.destroy', [$group, $p]) }}"
                                     method="POST"
                                     onsubmit="return confirm('Remover participante?')">
                                     @csrf @method('DELETE')
-                                    <button class="as-row-action as-row-action-danger" aria-label="Remover {{ $p->name }}">
-                                        Remover
+                                    <button type="submit" class="as-row-action as-row-action-danger" title="Remover participante" aria-label="Remover {{ $p->name }}">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg>
                                     </button>
                                 </form>
                                 @endunless
@@ -260,6 +263,17 @@
                 👁️ Ver Resultado do Sorteio
             </a>
         @else
+            <p class="mb-3">{{ $eligibleCount }} participantes elegíveis com presença confirmada. Respostas pendentes e recusas ficam fora do sorteio.</p>
+            @if (session('draw_check_status'))
+                <p class="mb-3 text-green-700" role="status">{{ session('draw_check_status') }}</p>
+            @endif
+            @if (session('draw_check_error'))
+                <p class="mb-3 text-red-700" role="alert">{{ session('draw_check_error') }}</p>
+            @endif
+            <form method="POST" action="{{ route('draw.check', $group, absolute: false) }}" class="mb-3">
+                @csrf
+                <button type="submit" class="as-button as-button-secondary">Verificar viabilidade</button>
+            </form>
             <form action="{{ route('draw.store', $group) }}"
                   method="POST"
                   onsubmit="return confirm('Deseja realmente sortear?')">

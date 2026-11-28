@@ -26,10 +26,21 @@ class SendParticipantIdentityLink implements ShouldBeEncrypted, ShouldQueue
         $this->onQueue('emails');
     }
 
-    public function handle(VerifiedParticipantIdentity $identities): void
+    public static function mailTransport(): ?string
     {
         $mailer = config('mail.default');
-        if (app()->isProduction() && in_array(config("mail.mailers.{$mailer}.transport"), ['log', 'array', null], true)) {
+
+        return config("mail.mailers.{$mailer}.transport");
+    }
+
+    public static function mailIsAvailable(): bool
+    {
+        return !app()->isProduction() || !in_array(self::mailTransport(), ['log', 'array', null], true);
+    }
+
+    public function handle(VerifiedParticipantIdentity $identities): void
+    {
+        if (!self::mailIsAvailable()) {
             throw new RuntimeException('Configure um transporte real para os links de identidade em produção.');
         }
 
@@ -38,9 +49,13 @@ class SendParticipantIdentityLink implements ShouldBeEncrypted, ShouldQueue
             return;
         }
 
+        $instruction = $this->inviteHash
+            ? 'Abra o link e confirme seu e-mail na página para continuar com o convite do Amigo Secreto.'
+            : 'Abra o link e confirme na página para acessar o Amigo Secreto.';
+        $subject = $this->inviteHash ? 'Confirme seu convite do Amigo Secreto' : 'Confirme seu acesso ao Amigo Secreto';
         try {
-            Mail::raw("Abra o link para confirmar o acesso ao Amigo Secreto. Ele vale por 15 minutos e pode ser usado uma vez.\n\n".$url,
-                fn ($message) => $message->to($this->email)->subject('Confirme seu acesso ao Amigo Secreto'));
+            Mail::raw($instruction." O link vale por 15 minutos e pode ser usado uma vez.\n\n".$url,
+                fn ($message) => $message->to($this->email)->subject($subject));
         } catch (\Throwable) {
             throw new RuntimeException('Falha ao enviar o link de identidade do participante.');
         }

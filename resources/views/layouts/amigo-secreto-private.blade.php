@@ -9,7 +9,7 @@
     <title>@yield('title', 'Amigo Secreto')</title>
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/pwa-icon-180.png') }}">
-    <link rel="stylesheet" href="{{ asset('css/amigo-secreto-private.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/amigo-secreto-private.css') }}?v=2">
     @stack('head')
 </head>
 <body>

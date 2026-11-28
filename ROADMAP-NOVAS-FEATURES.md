@@ -17,7 +17,7 @@ O convite abre o ingresso no grupo. O resultado individual exige a sessão da co
 
 ### Preparação e transição
 
-Novos grupos criados no painel usam identidade verificada por padrão. Antes de confirmar o sorteio, vincule todos os participantes e agende uma revelação coletiva futura. Configure a entrega por e-mail. Com fila assíncrona, o e-mail usa `emails`. O transporte de e-mail em log serve para desenvolvimento. A migração de esquema mantém os grupos antigos no modo anterior.
+Novos grupos criados no painel usam identidade verificada por padrão. Antes de confirmar o sorteio, reúna pelo menos dois participantes vinculados com participação confirmada e agende uma revelação coletiva futura. Configure a entrega por e-mail. Com fila assíncrona, o e-mail usa `emails`. O transporte de e-mail em log serve para desenvolvimento. A migração de esquema mantém os grupos antigos no modo anterior.
 
 Em **Gerenciar convite**, use **Abrir conversa no WhatsApp** para compartilhar um convite individual quando houver um celular válido cadastrado. Confira o destinatário e toque em **Enviar** no WhatsApp. O participante confirma o ingresso pelo e-mail autorizado. Mantenha `WHATSAPP_AUTH_ENABLED=false` nesta versão.
 
@@ -103,18 +103,20 @@ Commit sugerido — `git c "feat: registra e reprocessa avisos do sorteio"`
 **Objetivo**  
 Reduzir o trabalho do organizador e dar autonomia ao participante na lista de presentes.
 
-- [ ] Permitir que a pessoa confirme ou recuse a participação. O organizador acompanha as respostas e apenas as participações elegíveis e confirmadas entram nos novos sorteios.
-- [ ] Adicionar uma verificação de viabilidade antes da confirmação. Explicar conflitos de restrições sem gerar ou mostrar uma prévia dos pares.
-- [ ] Permitir que cada participante atualize sua lista de desejos após o sorteio. O vínculo da conta e os pares permanecem congelados.
+- [x] Permitir que a pessoa confirme ou recuse a participação. O organizador acompanha as respostas e apenas as participações elegíveis e confirmadas entram nos novos sorteios.
+- [x] Adicionar uma verificação de viabilidade antes da confirmação. Explicar conflitos de restrições sem mostrar ou gravar uma prévia dos pares.
+- [x] Permitir que cada participante sorteado atualize a própria lista de desejos. O amigo secreto vê a versão atual no portal.
+
+Antes do sorteio, o convite individual confirma a participação quando o titular conclui a verificação. O ingresso por link geral confirma após a aprovação do organizador. O titular pode mudar a resposta em **Meu Amigo Secreto** até a realização do sorteio. A migração mantém como confirmados os vínculos existentes e os cadastros legados que já podiam participar. Os novos cadastros começam pendentes. Se o sorteio for cancelado, os participantes podem mudar a resposta e o próximo sorteio verifica a lista atual.
 
 **Critério de aceite**  
 O organizador identifica quem confirmou e recebe orientação para resolver restrições incompatíveis. O participante edita a própria lista, e a mudança aparece para seu presenteador sem alterar o resultado.
 
 **Teste manual no navegador**
 
-1. Aceite um convite em uma conta, recuse em outra e confira os estados na gestão do grupo.
-2. Monte restrições que impeçam a formação dos pares. Use a verificação, corrija o conflito e confirme o sorteio.
-3. Edite a lista de desejos após o sorteio e confira a mudança pela sessão do presenteador.
+1. Em um grupo de teste, confirme três convites e mantenha um cadastro pendente. Entre com uma das contas confirmadas, clique em **Recusar participação** e confira se o painel mostra a recusa, a pendência e dois participantes elegíveis.
+2. Bloqueie um dos dois elegíveis de tirar o outro. Clique em **Verificar viabilidade** e confira quais restrições precisam de ajuste. Remova o bloqueio, verifique de novo e confirme o sorteio. O resultado deve incluir apenas os dois confirmados.
+3. Edite a lista de desejos de um participante em **Meu Amigo Secreto**. Abra a sessão do presenteador e confira a sugestão atualizada e o mesmo resultado.
 
 Commit sugerido — `git c "feat: adiciona confirmação, verificação de regras e lista de desejos"`
 

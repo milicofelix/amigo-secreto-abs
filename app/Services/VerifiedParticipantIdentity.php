@@ -6,6 +6,7 @@ use App\Models\AmigoSecreto\Group;
 use App\Models\AmigoSecreto\Participant;
 use App\Models\AmigoSecreto\ParticipantIdentity;
 use App\Models\AmigoSecreto\ParticipantIdentityLink;
+use App\Models\AmigoSecreto\ParticipantJoinRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -32,19 +33,21 @@ class VerifiedParticipantIdentity
             'expires_at' => now()->addMinutes(15),
         ]);
 
-        return route('participant.identity').'#validar='.$token.($general ? '&modo=grupo' : '');
+        $mode = $general ? '&modo=grupo' : ($inviteHash ? '&modo=convite' : '');
+
+        return route('participant.identity').'#validar='.$token.$mode;
     }
 
-    public function redeem(string $token, ?ParticipantIdentity $sessionIdentity, ?string $name): array
+    public function redeem(string $token, ?ParticipantIdentity $sessionIdentity, ?string $name, ?string $whatsapp = null): array
     {
-        return DB::transaction(function () use ($token, $sessionIdentity, $name) {
+        return DB::transaction(function () use ($token, $sessionIdentity, $name, $whatsapp) {
             $link = ParticipantIdentityLink::where('token_hash', hash('sha256', $token))
                 ->whereNull('otp_hash')->where('expires_at', '>', now())->lockForUpdate()->first();
             if (!$link) {
                 $this->reject('O link expirou ou já foi usado. Solicite outro.');
             }
 
-            return $this->complete($link, $sessionIdentity, $name);
+            return $this->complete($link, $sessionIdentity, $name, $whatsapp);
         }, 3);
     }
 
@@ -112,7 +115,7 @@ class VerifiedParticipantIdentity
             ->whereNull('identity_id')->withActiveInvite()->exists() ? false : null;
     }
 
-    private function complete(ParticipantIdentityLink $link, ?ParticipantIdentity $sessionIdentity, ?string $name): array
+    private function complete(ParticipantIdentityLink $link, ?ParticipantIdentity $sessionIdentity, ?string $name, ?string $whatsapp = null): array
     {
         $byPhone = $link->phone !== null;
         $contact = $byPhone ? $link->phone : $link->email;
@@ -149,13 +152,13 @@ class VerifiedParticipantIdentity
             }
         }
 
-        $participantId = $link->invite_hash ? $this->join($identity, $link->invite_hash, $name, $byPhone) : null;
+        $participantId = $link->invite_hash ? $this->join($identity, $link->invite_hash, $name, $byPhone, $whatsapp) : null;
         $link->delete();
 
         return [$identity, $participantId, (bool) $link->invite_hash];
     }
 
-    private function join(ParticipantIdentity $identity, string $inviteHash, ?string $name, bool $byPhone): ?int
+    private function join(ParticipantIdentity $identity, string $inviteHash, ?string $name, bool $byPhone, ?string $whatsapp): ?int
     {
         $individual = Participant::where('pwa_access_hash', $inviteHash)->first();
         if ($individual) {
@@ -168,6 +171,10 @@ class VerifiedParticipantIdentity
                     || !$member->hasActiveInvite() || !hash_equals($member->pwa_access_hash, $inviteHash)
                     || $group->participants()->where('identity_id', $identity->id)->exists()) {
                     $this->reject('O convite está indisponível para esta conta. Confira o e-mail ou fale com o organizador.');
+                }
+
+                if (!$group->draws()->active()->exists()) {
+                    $member->participation_status = Participant::PARTICIPATION_CONFIRMED;
                 }
 
                 $member->forceFill(['identity_id' => $identity->id, 'expected_identity_hash' => null, 'expected_identity_phone_hash' => null, 'last_access_at' => now(),
@@ -185,7 +192,7 @@ class VerifiedParticipantIdentity
             $this->reject('O convite expirou ou foi revogado.');
         }
 
-        return $group->withDrawLock(function (Group $locked) use ($identity, $inviteHash, $name) {
+        return $group->withDrawLock(function (Group $locked) use ($identity, $inviteHash, $name, $whatsapp) {
             if (!$locked->participant_identity_required_at || $locked->join_invite_hash !== $inviteHash
                 || !$locked->join_invite_expires_at?->isFuture()) {
                 $this->reject('O convite expirou ou foi revogado.');
@@ -194,11 +201,23 @@ class VerifiedParticipantIdentity
             if ($member) {
                 return $member->id;
             }
-            if ($locked->draws()->where('status', 'completed')->exists() || !$name) {
-                $this->reject('Informe seu nome. Solicitações estão disponíveis antes do primeiro sorteio do grupo.');
+            if ($locked->draws()->where('status', 'completed')->exists()) {
+                $this->reject('Solicitações estão disponíveis antes do primeiro sorteio do grupo.');
             }
 
-            $locked->joinRequests()->firstOrCreate(['identity_id' => $identity->id], ['name' => $name]);
+            if (!ParticipantJoinRequest::isValidName($name)) {
+                throw ValidationException::withMessages(['name' => 'Informe seu nome completo no campo de nome.']);
+            }
+
+            $phone = ParticipantPhone::normalize($whatsapp);
+            if ($whatsapp !== null && $phone === null) {
+                throw ValidationException::withMessages(['whatsapp' => 'Informe um celular válido com DDD ou deixe o campo vazio.']);
+            }
+
+            $request = $locked->joinRequests()->firstOrNew(['identity_id' => $identity->id]);
+            if (!$request->exists || $request->status === 'pending') {
+                $request->fill(['name' => $name, 'whatsapp' => $phone ? '+'.$phone : null])->save();
+            }
 
             return null;
         });

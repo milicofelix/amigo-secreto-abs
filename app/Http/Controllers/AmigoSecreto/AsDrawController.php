@@ -15,19 +15,30 @@ use Illuminate\Validation\ValidationException;
 
 class AsDrawController extends Controller
 {
+    public function check(Group $group, DrawMatcher $matcher)
+    {
+        try {
+            $count = $group->withDrawLock(function (Group $locked) use ($matcher) {
+                $this->ensureNoActiveDraw($locked);
+                $participants = $locked->eligibleParticipants()->orderBy('id')->get(['id', 'name']);
+                $matcher->check($participants, $locked->restrictions()->get());
+
+                return $participants->count();
+            });
+        } catch (ValidationException $exception) {
+            return redirect()->route('groups.edit', $group)->with('draw_check_error', $exception->validator->errors()->first());
+        }
+
+        return redirect()->route('groups.edit', $group)
+            ->with('draw_check_status', "As restrições permitem sortear {$count} participantes confirmados no momento da verificação.");
+    }
+
     public function store(Request $request, Group $group, DrawMatcher $matcher)
     {
         try {
             $draw = $group->withDrawLock(function (Group $locked) use ($request, $matcher) {
-                if ($locked->draws()->active()->exists()) {
-                    throw ValidationException::withMessages(['draw' => 'Este grupo já realizou o sorteio.']);
-                }
-
-                if ($locked->participant_identity_required_at && $locked->participants()->whereNull('identity_id')->exists()) {
-                    throw ValidationException::withMessages(['draw' => 'Cada participante deve confirmar sua conta antes do sorteio.']);
-                }
-
-                $participants = $locked->participants()->get(['id', 'name'])->keyBy('id');
+                $this->ensureNoActiveDraw($locked);
+                $participants = $locked->eligibleParticipants()->get(['id', 'name'])->keyBy('id');
                 $pairs = $matcher->match($participants, $locked->restrictions()->get());
 
                 $release = $locked->collectiveRevealAt();
@@ -57,6 +68,13 @@ class AsDrawController extends Controller
         return redirect()
             ->route('draw.show', $group)
             ->with('completed_draw_group_id', $group->id);
+    }
+
+    private function ensureNoActiveDraw(Group $group): void
+    {
+        if ($group->draws()->active()->exists()) {
+            throw ValidationException::withMessages(['draw' => 'Este grupo já realizou o sorteio.']);
+        }
     }
 
     public function show(Group $group)

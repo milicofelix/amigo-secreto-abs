@@ -54,11 +54,15 @@ class ParticipantController extends Controller
 
         $group->modifyRoster(function (Group $locked) use ($request, $validated, $participant) {
             $member = $locked->participants()->findOrFail($participant->id);
-            foreach (['email' => $member->invite_identity_hash || $member->expected_identity_hash,
-                      'whatsapp' => $member->invite_identity_phone_hash || $member->expected_identity_phone_hash] as $field => $lockedContact) {
-                if (($member->identity_id || $lockedContact) && array_key_exists($field, $validated) && $validated[$field] !== $member->{$field}) {
+            foreach (['email' => $member->emailIsLocked(), 'whatsapp' => $member->whatsappIsLocked()] as $field => $lockedContact) {
+                if (!$lockedContact || !array_key_exists($field, $validated)) {
+                    continue;
+                }
+                $stored = $field === 'email' ? $member->contactEmail() : $member->contactWhatsapp();
+                if ($validated[$field] !== $stored) {
                     throw ValidationException::withMessages([$field => 'O contato está vinculado a uma conta ou convite. Para corrigir um convite novo, revogue-o primeiro.']);
                 }
+                unset($validated[$field]);
             }
 
             if ($request->hasFile('photo')) {

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\AmigoSecreto;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\SendDrawWebPush;
+use App\Models\AmigoSecreto\Group;
 use App\Services\ParticipantInvitation;
 use App\Services\ParticipantAccess;
 use App\Models\AmigoSecreto\ParticipantPushSubscription;
@@ -16,7 +17,7 @@ class ParticipantPwaController extends Controller
     public function show(Request $request)
     {
         $participant = $request->attributes->get('pwa.participant');
-        $assignment = $participant?->group?->withDrawLock(function () use ($participant, $request) {
+        [$assignment, $hasActiveDraw] = $participant?->group?->withDrawLock(function (Group $group) use ($participant, $request) {
             abort_unless(ParticipantAccess::members($request)->whereKey($participant->id)->exists(), 401);
             $assignment = $participant->activeAssignments()
                 ->with(['receiver' => fn ($query) => $query->select('id', 'name', 'wishlist')->where('group_id', $participant->group_id)])
@@ -27,10 +28,10 @@ class ParticipantPwaController extends Controller
                     ->update(['first_revealed_at' => now()]);
             }
 
-            return $assignment;
-        });
+            return [$assignment, $assignment !== null || $group->draws()->active()->exists()];
+        }) ?? [null, false];
 
-        return view('amigo-secreto.pwa.participant', compact('participant', 'assignment'));
+        return view('amigo-secreto.pwa.participant', compact('participant', 'assignment', 'hasActiveDraw'));
     }
 
     public function verify(Request $request, ParticipantInvitation $invitations)

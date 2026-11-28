@@ -26,16 +26,20 @@ class AmigoSecretoDrawRulesTest extends TestCase
             'collective_reveal_timezone' => config('app.timezone'),
         ]);
         [$ana, $bia, $caio] = collect(['Ana', 'Bia', 'Caio'])
-            ->map(fn ($name) => $group->participants()->create(['name' => $name]));
+            ->map(fn ($name) => $group->participants()->forceCreate(['name' => $name, 'participation_status' => 'confirmed']));
         $group->restrictions()->create(['participant_id' => $ana->id, 'cannot_draw_id' => $bia->id]);
         $restriction = $group->restrictions()->create(['participant_id' => $bia->id, 'cannot_draw_id' => $ana->id]);
 
+        $this->post(route('draw.check', $group))->assertSessionHas('draw_check_error', fn ($error) => str_contains($error, 'mesmos destinatários'));
         $this->post(route('draw.store', $group))->assertSessionHas('error', fn ($error) => str_contains($error, 'mesmos destinatários'));
         $this->assertDatabaseCount('as_draws', 0);
         $this->assertDatabaseCount('assignments', 0);
         Queue::assertNothingPushed();
 
         $this->delete(route('restrictions.destroy', [$group, $restriction]))->assertRedirect();
+        $this->post(route('draw.check', $group))->assertSessionHas('draw_check_status');
+        $this->assertDatabaseCount('assignments', 0);
+        Queue::assertNothingPushed();
         $this->post(route('draw.store', $group))->assertRedirect(route('draw.show', $group));
         $draw = $group->draws()->active()->sole();
         $this->assertSame([$ana->id => $caio->id, $bia->id => $ana->id, $caio->id => $bia->id],
@@ -102,9 +106,9 @@ class AmigoSecretoDrawRulesTest extends TestCase
         $owner = $this->signInOrganizer();
         $this->travelTo(now()->startOfMinute());
         $group = $this->ownedGroup(['name' => 'Novo sorteio']);
-        $removed = $group->participants()->create(['name' => 'Pessoa removida', 'email' => 'reservado@example.test']);
-        $group->participants()->create(['name' => 'Ana']);
-        $group->participants()->create(['name' => 'Bia']);
+        $removed = $group->participants()->forceCreate(['name' => 'Pessoa removida', 'email' => 'reservado@example.test', 'participation_status' => 'confirmed']);
+        $group->participants()->forceCreate(['name' => 'Ana', 'participation_status' => 'confirmed']);
+        $group->participants()->forceCreate(['name' => 'Bia', 'participation_status' => 'confirmed']);
         $edit = route('groups.edit', $group);
         $store = route('draw.store', $group);
         $schedule = route('draw.schedule', $group);

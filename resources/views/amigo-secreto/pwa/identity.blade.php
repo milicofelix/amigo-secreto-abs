@@ -2,8 +2,10 @@
 
 @section('title', 'Acesso do participante')
 
+<x-amigo-secreto-form-assets />
+
 @push('head')
-    <script src="{{ asset('participant-identity.js') }}?v=2" defer></script>
+    <script src="{{ asset('participant-identity.js') }}?v=4" defer></script>
 @endpush
 
 @section('content')
@@ -19,12 +21,19 @@
     <form id="identity-confirmation" method="POST" action="{{ route('participant.identity.verify', absolute: false) }}" hidden>
         @csrf
         <input name="token" type="hidden">
-        <p>Confirme para entrar ou vincular sua participação.</p>
-        <div id="identity-join-name" hidden>
-            <label for="identity-name">Nome para a solicitação de ingresso</label>
-            <input id="identity-name" name="name" type="text" autocomplete="name" maxlength="255" value="{{ old('name') }}">
+        <p id="identity-confirmation-instructions">Confirme para acessar sua conta.</p>
+        <div id="identity-join-fields" hidden>
+            <label for="identity-name">Nome completo</label>
+            <input id="identity-name" name="name" type="text" autocomplete="section-ingresso name" maxlength="255"
+                   value="{{ old('name') }}" disabled>
+            <label for="identity-join-whatsapp">WhatsApp (opcional)</label>
+            <input id="identity-join-whatsapp" name="whatsapp" type="tel" autocomplete="section-ingresso tel" maxlength="32"
+                   value="{{ old('whatsapp') }}" placeholder="(11) 98899-8877" aria-describedby="identity-join-whatsapp-help" data-phone-br disabled>
+            <p id="identity-join-whatsapp-help">Número com DDD para contato do grupo.</p>
         </div>
-        <button>Confirmar acesso</button>
+        <div class="actions">
+            <button id="identity-confirmation-submit" type="submit">Confirmar acesso</button>
+        </div>
     </form>
 
     <form id="identity-request" method="POST" action="{{ route('participant.identity.link', absolute: false) }}">
@@ -37,7 +46,9 @@
             <label for="identity-invite-code">Código de ingresso</label>
             <input id="identity-invite-code" name="invite" type="text" autocomplete="off" maxlength="24">
         </details>
-        <button class="section">Enviar link de acesso</button>
+        <div class="actions">
+            <button id="identity-request-submit" type="submit">Enviar link de acesso</button>
+        </div>
     </form>
 
     @if ($whatsAppEnabled)

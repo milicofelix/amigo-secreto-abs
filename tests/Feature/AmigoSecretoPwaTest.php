@@ -115,9 +115,9 @@ class AmigoSecretoPwaTest extends TestCase
     private function group(): array
     {
         $group = Group::create(['name' => 'Grupo de teste', 'event_date' => now()->addWeek()->toDateString(), 'collective_reveal_at' => now()->addWeek(), 'collective_reveal_timezone' => config('app.timezone')]);
-        $participant = $group->participants()->create(['name' => 'Participante A']);
+        $participant = $group->participants()->forceCreate(['name' => 'Participante A', 'participation_status' => 'confirmed']);
         $participant->forceFill(['pwa_access_hash' => hash('sha256', self::CODE), 'invite_expires_at' => now()->addMonth()])->save();
-        $other = $group->participants()->create(['name' => 'Participante B']);
+        $other = $group->participants()->forceCreate(['name' => 'Participante B', 'participation_status' => 'confirmed']);
 
         return [$group, $participant, $other];
     }

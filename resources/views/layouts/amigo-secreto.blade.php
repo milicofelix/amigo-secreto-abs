@@ -145,15 +145,13 @@
                 <form method="GET"
                       action="{{ route(request()->routeIs('groups.index') ? 'groups.index' : 'dashboard.select') }}"
                       class="mb-6 flex flex-wrap items-center justify-end gap-2">
-                    <label for="group-year" class="font-semibold">Ano</label>
-                    <select id="group-year" name="year" class="rounded border border-gray-300 bg-white px-3 py-2">
+                    <label for="group-year" class="font-semibold">Filtrar grupos por ano</label>
+                    <select id="group-year" name="year" onchange="this.form.requestSubmit()"
+                            class="rounded border border-gray-300 bg-white px-3 py-2">
                         @foreach ($availableYears as $year)
                             <option value="{{ $year }}" @selected($year === $selectedYear)>{{ $year }}</option>
                         @endforeach
                     </select>
-                    <button type="submit" class="rounded bg-indigo-600 px-3 py-2 text-white hover:bg-indigo-700">
-                        Ver grupos
-                    </button>
                 </form>
             @endif
 

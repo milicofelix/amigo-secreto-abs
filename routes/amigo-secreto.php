@@ -44,6 +44,7 @@ Route::middleware(['auth', 'can:access-organizer', 'cache.headers:private;no_sto
         Route::delete('restrictions/{restriction}', [RestrictionController::class, 'destroy'])->name('restrictions.destroy');
         Route::patch('draw/revelacao', [GroupController::class, 'scheduleReveal'])->name('draw.schedule');
         Route::post('draw/cancelar', [AsDrawController::class, 'cancel'])->name('draw.cancel');
+        Route::post('draw/viabilidade', [AsDrawController::class, 'check'])->name('draw.check');
         Route::post('draw', [AsDrawController::class, 'store'])->name('draw.store');
         Route::get('start-draw', [DashboardController::class, 'startDraw'])->name('dashboard.start-draw');
     });
@@ -88,6 +89,8 @@ Route::middleware(VerifyPwaParticipant::class)->group(function () {
     Route::post('meu-amigo/verificar', [ParticipantPwaController::class, 'verify'])
         ->middleware('throttle:participant-code')->name('pwa.participant.verify');
     Route::patch('meu-amigo/email', [ParticipantPwaController::class, 'emailPreference'])->name('pwa.participant.email');
+    Route::patch('meu-amigo/participacao', [ParticipantStatusController::class, 'respond'])->name('pwa.participant.respond');
+    Route::patch('meu-amigo/desejos', [ParticipantStatusController::class, 'wishlist'])->name('pwa.participant.wishlist');
     Route::post('meu-amigo/recuperar', [ParticipantRecoveryController::class, 'store'])
         ->middleware('throttle:participant-recovery')->name('pwa.participant.recover');
     Route::post('meu-amigo/sair', [ParticipantPwaController::class, 'logout'])->name('pwa.participant.logout');

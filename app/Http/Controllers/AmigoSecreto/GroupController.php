@@ -65,8 +65,10 @@ class GroupController extends Controller
      */
     public function edit(Group $group)
     {
+        $group->load('participants.identity:id,email,phone');
         $activeDraw = $group->draws()->active()->latest('id')->first();
         $hasCompletedDraw = $activeDraw !== null;
+        $eligibleCount = $group->eligibleParticipants()->count();
         $drawHistory = $group->draws()->where('status', 'completed')->withCount('pairSnapshots')
             ->latest('id')->simplePaginate(8, pageName: 'sorteios');
         $history = DrawEvent::whereIn('draw_id', $group->draws()->select('id'))->with('actor:id,name')
@@ -76,7 +78,7 @@ class GroupController extends Controller
             ? $group->joinRequests()->where('status', 'pending')->with('identity:id,email,phone')->get()
             : null;
 
-        return view('amigo-secreto.groups.edit', compact('group', 'activeDraw', 'hasCompletedDraw', 'history', 'drawHistory', 'joinRequests'));
+        return view('amigo-secreto.groups.edit', compact('group', 'activeDraw', 'hasCompletedDraw', 'eligibleCount', 'history', 'drawHistory', 'joinRequests'));
     }
 
     /**

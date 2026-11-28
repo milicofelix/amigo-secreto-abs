@@ -2,6 +2,15 @@
     const confirmation = document.getElementById('identity-confirmation');
     const request = document.getElementById('identity-request');
     const whatsApp = document.getElementById('identity-whatsapp');
+    const inviteField = request.elements.invite;
+
+    function updateEntry() {
+        const joining = Boolean(inviteField.value.trim());
+        document.getElementById('identity-request-submit').textContent = joining ? 'Aceitar convite' : 'Enviar link de acesso';
+        document.getElementById('identity-instructions').textContent = joining
+            ? 'Informe o e-mail cadastrado para receber o link de confirmação e concluir seu ingresso.'
+            : 'Use o e-mail da sua conta para receber um link de acesso.';
+    }
 
     function readLink() {
         const fragment = new URLSearchParams(location.hash.slice(1));
@@ -9,9 +18,17 @@
         const invite = fragment.get('ingresso');
 
         if (token && /^[A-Za-z0-9]{48}$/.test(token)) {
-            const general = fragment.get('modo') === 'grupo';
-            document.getElementById('identity-join-name').hidden = !general;
-            document.getElementById('identity-name').required = general;
+            const mode = fragment.get('modo');
+            const general = mode === 'grupo';
+            document.getElementById('identity-join-fields').hidden = !general;
+            confirmation.elements.name.disabled = !general;
+            confirmation.elements.name.required = general;
+            confirmation.elements.whatsapp.disabled = !general;
+            const submit = document.getElementById('identity-confirmation-submit');
+            const instructions = document.getElementById('identity-confirmation-instructions');
+            submit.textContent = general ? 'Confirmar e solicitar ingresso' : mode === 'convite' ? 'Confirmar e entrar no grupo' : 'Confirmar acesso';
+            instructions.textContent = general ? 'Confirme seu e-mail e envie a solicitação para o organizador.'
+                : mode === 'convite' ? 'Confirme seu e-mail para entrar no grupo.' : 'Confirme para acessar sua conta.';
             confirmation.elements.token.value = token;
             confirmation.hidden = false;
             request.hidden = true;
@@ -19,13 +36,13 @@
         } else if (invite && /^[A-Za-z0-9]{24}$/.test(invite)) {
             confirmation.hidden = true;
             request.hidden = false;
-            request.elements.invite.value = invite;
+            inviteField.value = invite;
             if (whatsApp) {
                 whatsApp.hidden = false;
                 document.getElementById('identity-whatsapp-request').elements.invite.value = invite;
             }
             document.getElementById('identity-invite').open = true;
-            document.getElementById('identity-instructions').textContent = 'Informe seu e-mail para confirmar o ingresso neste grupo.';
+            updateEntry();
         } else {
             return;
         }
@@ -33,6 +50,8 @@
         history.replaceState(history.state, '', location.pathname + location.search);
     }
 
+    inviteField.addEventListener('input', updateEntry);
+    updateEntry();
     window.addEventListener('hashchange', readLink);
     window.addEventListener('pageshow', (event) => {
         if (event.persisted) location.reload();

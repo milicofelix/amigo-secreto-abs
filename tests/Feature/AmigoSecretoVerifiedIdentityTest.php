@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Jobs\SendParticipantIdentityLink;
+use App\Models\AmigoSecreto\Participant;
 use App\Models\AmigoSecreto\ParticipantIdentity;
 use App\Services\ParticipantInvitation;
 use App\Services\VerifiedParticipantIdentity;
@@ -112,12 +113,27 @@ class AmigoSecretoVerifiedIdentityTest extends TestCase
         Queue::fake();
         $this->post(route('participant.identity.link'), ['email' => 'pessoa@example.test', 'invite' => $invite])->assertRedirect();
         Queue::assertPushed(SendParticipantIdentityLink::class);
-        $this->verifyLink($this->token('pessoa@example.test', $invite), 'Pessoa de teste')->assertRedirect(route('participant.identity'));
+        $confirmation = ['token' => $this->token('pessoa@example.test', $invite), 'whatsapp' => '(11) 98899-8877'];
+        $verify = route('participant.identity.verify');
+        $this->post($verify, $confirmation + ['name' => 'pessoa@example.test'])
+            ->assertRedirect(route('participant.identity').'#validar='.$confirmation['token'].'&modo=grupo')
+            ->assertSessionHasErrors('name');
+        $this->assertDatabaseCount('participant_join_requests', 0);
+        $this->post($verify, $confirmation + ['name' => 'Pessoa de teste'])->assertRedirect(route('participant.identity'));
         $this->assertDatabaseCount('participants', 0);
         $this->get(route('participant.identity'))->assertSee('Aguardando aprovação');
         $this->actingAs($organizer)->post(route('groups.join.approve', [$group, $group->joinRequests()->sole()]))->assertRedirect();
         $member = $group->participants()->sole();
         $identity = ParticipantIdentity::findOrFail($member->identity_id);
+        $this->assertSame('Pessoa de teste', $member->name);
+        $this->assertSame('pessoa@example.test', $member->email);
+        $this->assertSame('+5511988998877', $member->whatsapp);
+        $this->assertNull($identity->phone);
+        $member->update(['email' => null]); // Simula cadastro aprovado antes da correção.
+        $this->get(route('groups.edit', $group))->assertSee('pe***@example.test')->assertDontSee('pessoa@example.test');
+        $this->put(route('participants.update', [$group, $member]), ['name' => 'Pessoa de teste', 'whatsapp' => '(11) 98765-4321'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('(11) 98765-4321', $member->fresh()->whatsapp);
         $this->post(route('participant.identity.select'), ['participant_id' => $member->id])->assertRedirect(route('pwa.participant'));
 
         $newEmail = 'novo@example.test';
@@ -148,15 +164,75 @@ class AmigoSecretoVerifiedIdentityTest extends TestCase
         $transport = Mail::mailer('array')->getSymfonyTransport();
         $this->assertCount(0, $transport->messages());
         $this->post(route('participant.identity.link'), ['email' => 'exato@example.test', 'invite' => $invite])
-            ->assertRedirect()->assertSessionHas('identity_status');
+            ->assertRedirect(route('participant.identity').'#ingresso='.$invite)->assertSessionHas('identity_status');
+        $this->assertGuestIdentity();
+        $this->assertNull($member->fresh()->identity_id);
         $message = $transport->messages()->sole()->getOriginalMessage();
         $this->assertSame('exato@example.test', $message->getTo()[0]->getAddress());
-        $this->assertMatchesRegularExpression('/#validar=([A-Za-z0-9]{48})/', $message->getTextBody());
+        $this->assertMatchesRegularExpression('/#validar=([A-Za-z0-9]{48})&modo=convite/', $message->getTextBody());
         preg_match('/#validar=([A-Za-z0-9]{48})/', $message->getTextBody(), $matches);
 
         $this->travel(15)->minutes();
         $this->verifyLink($matches[1])->assertSessionHasErrors('token');
         $this->assertNull($member->fresh()->identity_id);
+
+        $this->verifyLink($this->token('exato@example.test', $invite))->assertRedirect(route('pwa.participant'));
+        $this->assertNotNull($member->fresh()->identity_id);
+        $this->get(route('pwa.participant'))->assertSee('Acesso ao grupo confirmado.');
+    }
+
+    public function test_draw_excludes_pending_and_declined_members_and_only_the_holder_can_edit_wishes(): void
+    {
+        $organizer = $this->signInOrganizer();
+        $group = $this->ownedGroup(['name' => 'Grupo com adesão', 'collective_reveal_at' => now()->addDay(),
+            'collective_reveal_timezone' => config('app.timezone')]);
+        $group->forceFill(['participant_identity_required_at' => now()])->save();
+        $members = [];
+        foreach (['Ana', 'Bia', 'Caio'] as $name) {
+            $email = strtolower($name).'@example.test';
+            $member = $group->participants()->create(['name' => $name, 'email' => $email]);
+            $this->verifyLink($this->token($email, app(ParticipantInvitation::class)->issue($member)))
+                ->assertRedirect(route('pwa.participant'));
+            $members[] = $member;
+        }
+        [$ana, $bia, $caio] = $members;
+        $pending = $group->participants()->create(['name' => 'Dani', 'email' => 'dani@example.test']);
+        $lateInvite = app(ParticipantInvitation::class)->issue($pending);
+        $group->restrictions()->create(['participant_id' => $ana->id, 'cannot_draw_id' => $caio->id]);
+
+        $respond = route('pwa.participant.respond');
+        $this->patch($respond, ['participant_id' => $caio->id, 'response' => 'declined'])->assertRedirect();
+        $this->assertSame(Participant::PARTICIPATION_DECLINED, $caio->fresh()->participation_status);
+        $this->actingAs($organizer)->get(route('groups.edit', $group))
+            ->assertSee('Participação recusada')->assertSee('Participação pendente')->assertSee('2 participantes elegíveis');
+
+        Queue::fake();
+        $this->post(route('draw.check', $group))->assertSessionHas('draw_check_status');
+        $this->assertDatabaseCount('as_draws', 0);
+        $this->assertDatabaseCount('assignments', 0);
+        Queue::assertNothingPushed();
+        $this->post(route('draw.store', $group))->assertRedirect(route('draw.show', $group));
+        $draw = $group->draws()->active()->sole();
+        $pairs = $draw->assignments()->orderBy('giver_id')->pluck('receiver_id', 'giver_id')->all();
+        $this->assertSame([$ana->id => $bia->id, $bia->id => $ana->id], $pairs);
+        $this->assertSame(Participant::PARTICIPATION_PENDING, $pending->fresh()->participation_status);
+        $this->get(route('pwa.participant'))->assertSee('Você não está entre os participantes deste sorteio.');
+        $this->patch($respond, ['participant_id' => $caio->id, 'response' => 'confirmed'])->assertSessionHasErrors('response');
+
+        $this->verifyLink($this->token('bia@example.test'))->assertRedirect(route('pwa.participant'));
+        $wishlist = route('pwa.participant.wishlist');
+        $data = ['participant_id' => $bia->id, 'draw_id' => $draw->id, 'wishlist' => 'Um livro de receitas'];
+        $this->patchJson($wishlist, ['participant_id' => $ana->id] + $data)->assertForbidden();
+        $this->patchJson($wishlist, ['draw_id' => $draw->id + 1] + $data)->assertConflict();
+        $this->patch($wishlist, $data)->assertRedirect(route('pwa.participant'));
+
+        $this->verifyLink($this->token('ana@example.test'))->assertRedirect(route('pwa.participant'));
+        $this->get(route('pwa.participant'))->assertSee('Um livro de receitas');
+        $this->assertSame($pairs, $draw->assignments()->orderBy('giver_id')->pluck('receiver_id', 'giver_id')->all());
+
+        $this->verifyLink($this->token('dani@example.test', $lateInvite))->assertRedirect(route('pwa.participant'));
+        $this->get(route('pwa.participant'))->assertSee('Você não está entre os participantes deste sorteio.');
+        $this->assertSame(Participant::PARTICIPATION_PENDING, $pending->fresh()->participation_status);
     }
 
     private function verifyLink(string $token, ?string $name = null)

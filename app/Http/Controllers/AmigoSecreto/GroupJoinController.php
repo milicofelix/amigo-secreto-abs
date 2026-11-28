@@ -4,6 +4,7 @@ namespace App\Http\Controllers\AmigoSecreto;
 
 use App\Http\Controllers\Controller;
 use App\Models\AmigoSecreto\Group;
+use App\Models\AmigoSecreto\Participant;
 use App\Models\AmigoSecreto\ParticipantJoinRequest;
 use App\Services\ParticipantPhone;
 use App\Services\VerifiedParticipantIdentity;
@@ -43,6 +44,9 @@ class GroupJoinController extends Controller
             if ($request->status !== 'pending') {
                 return;
             }
+            if (!ParticipantJoinRequest::isValidName($request->name)) {
+                throw ValidationException::withMessages(['roster' => 'Peça ao participante para abrir o link geral novamente e informar o nome completo.']);
+            }
 
             $identity = $request->identity;
             $unlinked = $locked->participants()->whereNull('identity_id');
@@ -56,10 +60,14 @@ class GroupJoinController extends Controller
 
             $member = $locked->participants()->firstOrNew(['identity_id' => $identity->id]);
             if (!$member->exists) {
-                $member->forceFill(['identity_id' => $identity->id, 'name' => $request->name])->save();
+                $member->forceFill([
+                    'identity_id' => $identity->id, 'name' => $request->name,
+                    'email' => $identity->email, 'whatsapp' => $identity->phone ? '+'.$identity->phone : $request->whatsapp,
+                    'participation_status' => Participant::PARTICIPATION_CONFIRMED,
+                ])->save();
                 $identities->record('membership_verified', $identity->id, $locked->id, $member->id);
             }
-            $request->update(['status' => 'approved']);
+            $request->update(['status' => 'approved', 'whatsapp' => null]);
         });
 
         return redirect()->route('groups.edit', $group)->with('success', 'Participação aprovada.');

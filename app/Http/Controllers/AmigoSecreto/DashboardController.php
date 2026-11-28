@@ -5,43 +5,35 @@ namespace App\Http\Controllers\AmigoSecreto;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\AmigoSecreto\Group;
-use App\Models\AmigoSecreto\Participant;
 
 class DashboardController extends Controller
 {
     public function index(Group $group)
     {
-        $currentGroup = $group;
+        $roster = $group->participants();
+        if ($draw = $group->draws()->active()->latest('id')->first()) {
+            $roster->whereIn('participants.id', $draw->assignments()->select('giver_id'));
+        }
 
         // === Cálculos do dashboard ===
-        $members = $currentGroup->participants()->orderBy('name')->get(['id', 'name']);
-        $participants = $members->count();
+        $members = $group->participants()->orderBy('name')->get(['id', 'name']);
+        $participants = $draw ? (clone $roster)->count() : $members->count();
 
-        $reveals = $currentGroup->participants()->whereNotNull('first_revealed_at');
+        $reveals = (clone $roster)->whereNotNull('first_revealed_at');
         $revealed = (clone $reveals)->count();
         $notRevealed = $participants - $revealed;
         $percent = $participants > 0 ? round(($revealed / $participants) * 100, 1) : 0;
         $latestReveals = $reveals->latest('first_revealed_at')->take(5)->get(['name', 'first_revealed_at']);
 
-        //$sharedIdeas = Participant::where('group_id', $currentGroup->id)->where('shared_gift_idea', true)->count();
-        //$boughtGifts = Participant::where('group_id', $currentGroup->id)->where('bought_gift', true)->count();
-        $giftIdeaPosted = Participant::where('group_id', $currentGroup->id)->where('shared_gift_idea', 1)->count();
-        $giftBought = Participant::where('group_id', $currentGroup->id)->where('bought_gift', 1)->count();
-
-        $latestGiftIdeas = Participant::where('group_id', $currentGroup->id)
-                            ->where('shared_gift_idea', true)
-                            ->orderBy('shared_gift_idea_at', 'desc')
-                            ->take(5)
-                            ->get();
-
-        $latestBoughtGifts = Participant::where('group_id', $currentGroup->id)
-                                ->where('bought_gift', true)
-                                ->orderBy('bought_gift_at', 'desc')
-                                ->take(5)
-                                ->get();
+        $giftIdeas = (clone $roster)->where('shared_gift_idea', true);
+        $boughtGifts = (clone $roster)->where('bought_gift', true);
+        $giftIdeaPosted = (clone $giftIdeas)->count();
+        $giftBought = (clone $boughtGifts)->count();
+        $latestGiftIdeas = $giftIdeas->latest('shared_gift_idea_at')->take(5)->get();
+        $latestBoughtGifts = $boughtGifts->latest('bought_gift_at')->take(5)->get();
 
         return view('amigo-secreto.dashboard.index', [
-            'group' => $currentGroup,
+            'group' => $group,
             'participants' => $participants,
             'members' => $members,
             'revealed' => $revealed,
@@ -57,11 +49,13 @@ class DashboardController extends Controller
 
     public function startDraw(Group $group)
     {
-        // pega todos participantes do grupo
-        $participants = Participant::where('group_id', $group->id)->get();
+        $draw = $group->draws()->active()->latest('id')->first();
+        $participants = $draw
+            ? $group->participants()->whereIn('participants.id', $draw->assignments()->select('giver_id'))->get()
+            : $group->eligibleParticipants()->get();
 
         if ($participants->isEmpty()) {
-            return back()->with('error', 'Nenhum participante cadastrado.');
+            return redirect()->route('groups.edit', $group)->with('error', 'Nenhum participante elegível com presença confirmada.');
         }
 
         // nome e id para a roleta
