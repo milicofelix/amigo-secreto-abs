@@ -85,9 +85,14 @@ class AmigoSecretoOrganizerAccessTest extends TestCase
         $this->post('/login', ['email' => $account->email, 'password' => 'password'])->assertSessionHasErrors('email');
         $this->assertGuest();
 
+        $this->artisan('amigo-secreto:organizador', ['email' => $account->email])
+            ->expectsOutput('Já existe uma conta com esse e-mail. Use --enable-existing para habilitá-la sem alterar a senha.')
+            ->assertFailed();
+        $this->assertFalse($account->fresh()->is_organizer);
         $this->artisan('amigo-secreto:organizador', ['email' => $account->email, '--enable-existing' => true])
             ->assertSuccessful();
         $this->assertTrue($account->fresh()->is_organizer);
+        $this->assertSame($account->password, $account->fresh()->password);
         $this->artisan('amigo-secreto:vincular-grupo', ['group' => $group->id, 'email' => $account->email])
             ->assertFailed();
         $this->assertNull($group->fresh()->user_id);

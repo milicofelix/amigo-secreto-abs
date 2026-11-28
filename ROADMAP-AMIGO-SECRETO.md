@@ -1,5 +1,7 @@
 # Roadmap do Amigo Secreto ABS
 
+A ordem de execução das próximas entregas está no [roadmap de novas funcionalidades](ROADMAP-NOVAS-FEATURES.md).
+
 Priorizar login, isolamento dos grupos e privacidade do sorteio. O organizador vê e gerencia exclusivamente os grupos que criou. O Super Admin tem uma visão global, incluindo grupos antigos sem responsável identificado. O participante continua com acesso individual pelo convite.
 
 ## Permissões por papel
@@ -24,6 +26,19 @@ Priorizar login, isolamento dos grupos e privacidade do sorteio. O organizador v
 ### Preparação das contas
 
 Execute `docker compose exec app php artisan amigo-secreto:organizador SEU_EMAIL` para criar a conta. O comando solicita nome e senha no terminal. Para habilitar uma conta existente e manter sua senha, acrescente `--enable-existing`.
+
+Se a hospedagem retornar `Unable to hide the response`, abra o Bash na pasta do `artisan` e envie as três respostas pela entrada padrão. O Bash oculta a digitação da senha.
+
+```bash
+(
+  IFS= read -r -p 'Nome: ' nome || exit 1
+  IFS= read -r -s -p 'Senha (mínimo de 12 caracteres): ' senha || exit 1
+  printf '\n'
+  IFS= read -r -s -p 'Repita a senha: ' confirmacao || exit 1
+  printf '\n'
+  printf '%s\n' "$nome" "$senha" "$confirmacao" | php artisan amigo-secreto:organizador SEU_EMAIL
+)
+```
 
 Após o backup e a confirmação da autoria, vincule cada grupo antigo com `docker compose exec app php artisan amigo-secreto:vincular-grupo ID_DO_GRUPO SEU_EMAIL --confirm-creator`. O comando só aceita grupos sem vínculo e exige uma conta de organizador habilitada.
 

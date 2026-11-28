@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Symfony\Component\Console\Exception\RuntimeException;
 
 class ManageOrganizerAccount extends Command
 {
@@ -36,15 +37,28 @@ class ManageOrganizerAccount extends Command
             return self::SUCCESS;
         }
 
-        if ($existing || !$this->input->isInteractive()) {
-            $this->error('Use o modo interativo para criar uma conta nova ou --enable-existing para habilitar uma existente.');
+        if ($existing) {
+            $this->error('Já existe uma conta com esse e-mail. Use --enable-existing para habilitá-la sem alterar a senha.');
+
+            return self::FAILURE;
+        }
+
+        if (!$this->input->isInteractive()) {
+            $this->error('Para criar a conta, execute em um terminal interativo, sem --no-interaction nem --quiet.');
 
             return self::FAILURE;
         }
 
         $name = trim((string) $this->ask('Nome'));
-        $password = $this->secret('Senha (mínimo de 12 caracteres)', false);
-        $confirmation = $this->secret('Repita a senha', false);
+        try {
+            $password = $this->secret('Senha (mínimo de 12 caracteres)', false);
+            $confirmation = $this->secret('Repita a senha', false);
+        } catch (RuntimeException) {
+            $this->error('Não foi possível ler a senha sem exibi-la. Use o procedimento com Bash do roadmap.');
+
+            return self::FAILURE;
+        }
+
         if ($name === '' || mb_strlen($name) > 255 || !is_string($password) || mb_strlen($password) < 12
             || strlen($password) > 72 || $password !== $confirmation) {
             $this->error('Confira o nome e a senha. Use pelo menos 12 caracteres e até 72 bytes.');
