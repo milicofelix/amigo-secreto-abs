@@ -31,8 +31,10 @@ class AmigoSecretoVerifiedIdentityTest extends TestCase
         $this->get(route('participants.qr', [$group, $member]))->assertOk()->assertSee('#ingresso='.$invite);
         $this->put(route('participants.update', [$group, $member]), ['name' => 'Ana', 'email' => $organizer->email])
             ->assertSessionHasErrors('email');
-        $this->from(route('pwa.participant'))->post(route('pwa.participant.verify'), ['code' => $invite])->assertSessionHasErrors('code');
+        $this->from(route('pwa.participant'))->post(route('pwa.participant.verify'), ['code' => $invite])
+            ->assertRedirect(route('participant.identity').'#ingresso='.$invite);
         $this->assertGuestIdentity();
+        $this->assertNull($member->fresh()->last_access_at);
         $this->assertNull(app(VerifiedParticipantIdentity::class)->issueLink($organizer->email, hash('sha256', $invite), null, null));
         $this->assertGuestIdentity();
 
@@ -40,6 +42,8 @@ class AmigoSecretoVerifiedIdentityTest extends TestCase
         $this->assertNotNull($member->fresh()->identity_id);
         $this->assertNull($member->fresh()->pwa_access_hash);
         $this->post(route('pwa.participant.logout'));
+        $this->from(route('pwa.participant'))->post(route('pwa.participant.verify'), ['code' => $invite])->assertSessionHasErrors('code');
+        $this->assertGuestIdentity();
         $this->verifyLink($this->token('bia@example.test', $otherInvite))->assertRedirect(route('pwa.participant'));
         $this->post(route('pwa.participant.logout'));
         Queue::fake();
@@ -81,6 +85,8 @@ class AmigoSecretoVerifiedIdentityTest extends TestCase
         }
 
         $this->get(route('pwa.participant'))->assertDontSee('Você tirou');
+        $this->get(route('participants.qr', [$group, $member]))->assertOk()
+            ->assertSee('Substitua o convite anterior')->assertDontSee($old);
         $join = $invitations->issue($member, replace: true);
         $this->assertNull(app(VerifiedParticipantIdentity::class)->issueLink('editavel@example.test', hash('sha256', $join), null, null));
         $this->verifyLink($this->token('ana@example.test', $join))->assertRedirect(route('pwa.participant'));
@@ -98,6 +104,10 @@ class AmigoSecretoVerifiedIdentityTest extends TestCase
         $group->forceFill(['participant_identity_required_at' => now()])->save();
         $this->post(route('groups.join.store', $group))->assertRedirect();
         $invite = $group->fresh()->join_invite_code;
+
+        $this->post(route('pwa.participant.verify'), ['code' => $invite])
+            ->assertRedirect(route('participant.identity').'#ingresso='.$invite);
+        $this->assertGuestIdentity();
 
         Queue::fake();
         $this->post(route('participant.identity.link'), ['email' => 'pessoa@example.test', 'invite' => $invite])->assertRedirect();

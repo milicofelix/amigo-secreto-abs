@@ -17,6 +17,8 @@
 
     @if ($participant->identity_id)
         <p>Conta verificada e participação vinculada. O acesso e a recuperação são gerenciados pelo titular.</p>
+    @elseif ($needsReplacement)
+        <p class="notice">Substitua o convite anterior para vincular o novo código ao contato autorizado.</p>
     @elseif ($participant->hasActiveInvite())
         <p>Convite ativo até <time datetime="{{ $participant->invite_expires_at->toIso8601String() }}">{{ $participant->invite_expires_at->format('d/m/Y H:i') }}</time>.</p>
     @elseif ($participant->invite_expires_at)
@@ -34,12 +36,12 @@
             <p>Envie o link, o QR ou o código somente para {{ $participant->name }}. Você pode voltar aqui para copiá-los enquanto o convite estiver ativo.</p>
             <label for="invite-link">Link privado</label>
             <input id="invite-link" type="text" readonly value="{{ $url }}" spellcheck="false">
-            <label for="invite-code">Código para digitar no portal</label>
+            <label for="invite-code">{{ $verified ? 'Código de ingresso' : 'Código de acesso' }}</label>
             <input id="invite-code" type="text" readonly value="{{ $code }}" spellcheck="false">
             <img class="qr" src="{{ $qr }}" alt="QR do convite">
             <a class="button secondary" href="{{ $qr }}" download="convite-amigo-secreto.png">Baixar QR</a>
         </div>
-    @elseif ($participant->hasActiveInvite())
+    @elseif (!$needsReplacement && $participant->hasActiveInvite())
         <p class="notice">Este convite foi emitido no formato anterior. Você pode substituí-lo para obter um link que fica disponível nesta tela.</p>
     @endif
 

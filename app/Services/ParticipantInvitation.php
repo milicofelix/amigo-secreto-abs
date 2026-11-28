@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AmigoSecreto\Group;
 use App\Models\AmigoSecreto\Participant;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -85,6 +86,21 @@ class ParticipantInvitation
 
             return $participant;
         });
+    }
+
+    public function isActiveIngressCode(string $code): bool
+    {
+        if (!preg_match('/\A[A-Za-z0-9]{24}\z/', $code)) {
+            return false;
+        }
+
+        $hash = hash('sha256', $code);
+
+        return Participant::withActiveInvite()->where('pwa_access_hash', $hash)->whereNull('identity_id')
+            ->where(fn ($query) => $query->whereNotNull('invite_identity_hash')->orWhereNotNull('invite_identity_phone_hash'))
+            ->exists()
+            || Group::where('join_invite_hash', $hash)->whereNotNull('participant_identity_required_at')
+                ->where('join_invite_expires_at', '>', now())->exists();
     }
 
     private function writeInvite(Participant $participant): string

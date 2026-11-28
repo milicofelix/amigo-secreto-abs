@@ -14,11 +14,13 @@ class ParticipantInvitationController extends Controller
     public function show(Group $group, Participant $participant)
     {
         $verified = $participant->requiresVerifiedIdentity();
-        $code = !$participant->identity_id && $participant->hasActiveInvite() ? $participant->invite_code : null;
+        $needsReplacement = $verified && !$participant->identity_id && $participant->hasActiveInvite()
+            && !$participant->invite_identity_hash && !$participant->invite_identity_phone_hash;
+        $code = !$participant->identity_id && !$needsReplacement && $participant->hasActiveInvite() ? $participant->invite_code : null;
         $url = $code ? ($verified ? route('participant.identity').'#ingresso=' : route('pwa.participant').'#convite=').$code : null;
         $qr = $url ? (new PngWriter())->write(QrCode::create($url)->setSize(430)->setMargin(20))->getDataUri() : null;
 
-        return response()->view('amigo-secreto.participants.qr-premium', compact('group', 'participant', 'verified', 'code', 'url', 'qr'))
+        return response()->view('amigo-secreto.participants.qr-premium', compact('group', 'participant', 'verified', 'needsReplacement', 'code', 'url', 'qr'))
             ->header('Referrer-Policy', 'no-referrer');
     }
 

@@ -28,7 +28,10 @@ class AmigoSecretoWhatsAppIdentityTest extends TestCase
 
         $this->post($form, ['phone' => '11999990022', 'invite' => $invite])->assertRedirect();
         Http::assertNothingSent();
-        $this->post(route('pwa.participant.verify'), ['code' => $invite])->assertSessionHasErrors('code');
+        $this->post(route('pwa.participant.verify'), ['code' => $invite])
+            ->assertRedirect(route('participant.identity').'#ingresso='.$invite)
+            ->assertSessionMissing('participant_identity')->assertSessionMissing('pwa_participant');
+        Http::assertNothingSent();
         $this->post($form, ['phone' => '+55 (11) 99999-0011', 'invite' => $invite])->assertRedirect();
         $this->get(route('participant.identity'))->assertSee('Código de 6 dígitos do WhatsApp');
         Http::assertSent(fn (Request $message) => $message->url() === 'https://graph.facebook.com/v27.0/100/messages'

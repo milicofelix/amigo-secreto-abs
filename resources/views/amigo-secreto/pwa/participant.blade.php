@@ -15,18 +15,18 @@
         <div class="actions">
             <a class="button" href="{{ route('participant.identity', absolute: false) }}">Entrar com contato verificado</a>
         </div>
-        <p>Use o código abaixo se o seu grupo ainda usa convites antigos.</p>
+        <p>Se recebeu um convite, informe o código abaixo.</p>
         @if (session('invite_error'))
             <p class="error" role="alert">{{ session('invite_error') }}</p>
         @endif
         <form method="POST" action="{{ route('pwa.participant.verify', absolute: false) }}">
             @csrf
-            <label for="participant-code">Código privado</label>
+            <label for="participant-code">Código do convite</label>
             <input id="participant-code" name="code" type="password" autocomplete="off" required maxlength="48">
             @error('code')
                 <p class="error" role="alert">{{ $message }}</p>
             @enderror
-            <button>Entrar</button>
+            <button>Continuar</button>
         </form>
         @if (session('recovery_status'))
             <p class="notice" role="status">{{ session('recovery_status') }}</p>
