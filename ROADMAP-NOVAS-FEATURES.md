@@ -56,18 +56,25 @@ Commit sugerido — `git c "feat: vincula o resultado à conta verificada do par
 **Objetivo**  
 Preservar o histórico de cada sorteio e liberar a revelação coletiva no horário que o grupo espera.
 
-- [ ] Registrar um snapshot dos pares e dos dados mínimos necessários para consultar o histórico. Planejar a retenção e a proteção dos dados pessoais históricos.
-- [ ] Preservar os snapshots após cancelamento e alterações no grupo. Testar no MySQL a remoção de um participante depois de cancelar e o sorteio posterior.
-- [ ] Exigir data, hora e fuso explícitos para novos sorteios. Tratar os grupos antigos sem horário explícito durante a migração.
-- [ ] Validar orçamento e cronologia juntos. O orçamento aceita valores não negativos e o mínimo deve ser menor ou igual ao máximo quando ambos estiverem preenchidos.
+- [x] Preservar os pares na confirmação do sorteio, com os nomes criptografados e sem contatos, fotos ou listas de desejos.
+- [x] Manter os pares preservados após cancelamento e alterações no grupo. Mostrar no histórico administrativo o estado e a quantidade de pares de cada sorteio.
+- [x] Exigir data, hora e fuso explícitos para novos sorteios e congelar esse horário na confirmação. Preservar a regra anterior nos sorteios ativos já existentes.
+- [x] Validar orçamento e cronologia. O orçamento aceita valores não negativos, e o mínimo deve ser menor ou igual ao máximo. A data local da revelação deve coincidir com a data do evento ou ser posterior a ela.
+- [x] Validar no MySQL o cancelamento, a remoção de um participante e a preservação dos dois sorteios após sortear novamente.
+
+### Dados existentes e retenção
+
+A migration registra os pares ainda presentes na base. Sorteios ativos com data de evento e sem horário explícito preservam a regra anterior de meia-noite no fuso da aplicação. Um sorteio ativo sem data fica aguardando configuração. A preservação começa com os registros disponíveis no momento da migração.
+
+Os pares preservados seguem a retenção do histórico do grupo e a proteção das cópias de segurança. O acesso coletivo exibe apenas o sorteio ativo no horário congelado. O histórico administrativo de sorteios cancelados mostra estado e contagem, com os pares preservados no banco.
 
 **Critério de aceite**  
 Um cancelamento seguido de remoção ou novo sorteio preserva o histórico anterior, sob as permissões previstas. A revelação coletiva fica indisponível até o horário configurado, inclusive em acesso direto à rota.
 
 **Teste manual no navegador**
 
-1. Agende a revelação de um grupo fictício para alguns minutos à frente e tente consultar os pares coletivos antes e depois do horário.
-2. Em outro grupo, cancele antes da revelação, remova um participante e sorteie novamente. Confira que os registros dos dois sorteios continuam no histórico.
+1. Em um grupo fictício, tente sortear sem agendar. Em seguida, escolha data, hora e fuso para alguns minutos à frente. Tente consultar os pares coletivos antes e depois do horário.
+2. Em outro grupo, cancele antes da revelação, remova um participante e sorteie novamente. Confira que os dois sorteios e suas contagens de pares aparecem no histórico.
 3. Tente salvar um orçamento negativo, um mínimo maior que o máximo e uma configuração com cronologia inválida. Confira a mensagem em cada caso.
 
 Commit sugerido — `git c "feat: preserva o histórico e valida a revelação coletiva"`

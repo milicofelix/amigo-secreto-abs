@@ -38,7 +38,7 @@ class SaveSecretSantaGroup extends FormRequest
             'description' => ['nullable', 'string'],
             'budget_min' => $amount,
             'budget_max' => $this->filled('budget_min') ? [...$amount, 'gte:budget_min'] : $amount,
-            'event_date' => ['nullable', 'date'],
+            'event_date' => ['nullable', 'date_format:Y-m-d'],
             'event_location' => ['nullable', 'string', 'max:255'],
         ];
     }
@@ -53,7 +53,7 @@ class SaveSecretSantaGroup extends FormRequest
             'budget_max.max' => 'O valor máximo deve ser de até R$ 99.999.999,99.',
             'budget_max.decimal' => 'Use até duas casas decimais.',
             'budget_max.gte' => 'O valor máximo deve ser igual ou maior que o mínimo.',
-            'event_date.date' => 'Informe uma data válida.',
+            'event_date.date_format' => 'Informe uma data válida.',
         ];
     }
 }

@@ -19,7 +19,7 @@
     @if(session('error'))
         <div class="bg-red-100 text-red-800 p-3 rounded mb-4">{{ session('error') }}</div>
     @endif
-    @foreach (['roster', 'participant_id', 'cannot_draw_id', 'collective_reveal_at', 'reason'] as $field)
+    @foreach (['roster', 'participant_id', 'cannot_draw_id', 'collective_reveal_at', 'collective_reveal_timezone', 'reason'] as $field)
         @error($field)
             <div class="bg-red-100 text-red-800 p-3 rounded mb-4" role="alert">{{ $message }}</div>
         @enderror
@@ -209,9 +209,13 @@
 
     <section class="as-panel">
         <h2 class="text-xl font-semibold mb-2">Revelação coletiva</h2>
-        @php($revealAt = $group->collectiveRevealAt())
+        @php
+            $revealAt = $activeDraw ? $activeDraw->collectiveRevealAt() : $group->collective_reveal_at?->setTimezone($group->collective_reveal_timezone ?? config('app.timezone'));
+            $zones = ['America/Sao_Paulo' => 'Brasília', 'America/Manaus' => 'Manaus', 'America/Rio_Branco' => 'Rio Branco', 'UTC' => 'UTC'];
+            $selectedZone = old('collective_reveal_timezone', $group->collective_reveal_timezone ?? config('app.timezone'));
+        @endphp
         @if ($revealAt)
-            <p class="mb-3">Agendada para {{ $revealAt->format('d/m/Y H:i') }} (horário de Brasília).</p>
+            <p class="mb-3">Agendada para {{ $revealAt->format('d/m/Y H:i') }} ({{ $revealAt->getTimezone()->getName() }}).</p>
         @else
             <p class="mb-3">Defina quando o organizador poderá ver todos os pares.</p>
         @endif
@@ -220,10 +224,23 @@
                 @csrf
                 @method('PATCH')
                 <label class="block" for="collective-reveal-at">
-                    Data e hora (Brasília)
+                    Data e hora
                     <input id="collective-reveal-at" type="datetime-local" name="collective_reveal_at" required
                            value="{{ old('collective_reveal_at', $revealAt?->format('Y-m-d\TH:i')) }}"
                            class="block border rounded p-2">
+                </label>
+                <label class="block" for="collective-reveal-timezone">
+                    Fuso horário
+                    <select id="collective-reveal-timezone" name="collective_reveal_timezone" required class="block border rounded p-2">
+                        @foreach ($zones as $zone => $label)
+                            <option value="{{ $zone }}" @selected($selectedZone === $zone)>{{ $label }}</option>
+                        @endforeach
+                        <optgroup label="Outros fusos">
+                            @foreach (array_diff(DateTimeZone::listIdentifiers(), array_keys($zones)) as $zone)
+                                <option value="{{ $zone }}" @selected($selectedZone === $zone)>{{ $zone }}</option>
+                            @endforeach
+                        </optgroup>
+                    </select>
                 </label>
                 <button class="rounded bg-indigo-600 px-4 py-2 text-white">Agendar revelação</button>
             </form>
@@ -249,7 +266,7 @@
                 </button>
             </form>
         @endif
-        @if ($hasCompletedDraw && !$group->canRevealCollectively())
+        @if ($activeDraw && !$activeDraw->canRevealCollectively())
             <details class="mt-5 border-t pt-4 text-left">
                 <summary class="cursor-pointer font-semibold text-red-700">Cancelar sorteio</summary>
                 <p class="my-2 text-sm text-gray-700">O resultado individual deixará de aparecer e os registros de presente deste sorteio serão reiniciados.</p>

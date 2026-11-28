@@ -21,7 +21,10 @@ class AmigoSecretoDrawRulesTest extends TestCase
     {
         $this->signInOrganizer();
         Queue::fake();
-        $group = $this->ownedGroup(['name' => 'Família']);
+        $group = $this->ownedGroup([
+            'name' => 'Família', 'collective_reveal_at' => now()->addDay(),
+            'collective_reveal_timezone' => config('app.timezone'),
+        ]);
         [$ana, $bia, $caio] = collect(['Ana', 'Bia', 'Caio'])
             ->map(fn ($name) => $group->participants()->create(['name' => $name]));
         $group->restrictions()->create(['participant_id' => $ana->id, 'cannot_draw_id' => $bia->id]);
@@ -61,7 +64,7 @@ class AmigoSecretoDrawRulesTest extends TestCase
         $bea = $group->participants()->create(['name' => 'Bea']);
         $old = $group->participants()->create(['name' => 'Antigo participante']);
         $release = now()->addHour()->format('Y-m-d\TH:i');
-        $this->patch(route('draw.schedule', $group), ['collective_reveal_at' => $release])->assertSessionHasNoErrors();
+        $this->patch(route('draw.schedule', $group), ['collective_reveal_at' => $release, 'collective_reveal_timezone' => config('app.timezone')])->assertSessionHasNoErrors();
 
         $cancelled = $group->draws()->create(['status' => 'completed', 'drawn_at' => now()->subDay()]);
         $cancelled->assignments()->create(['giver_id' => $ana->id, 'receiver_id' => $old->id]);
@@ -77,16 +80,97 @@ class AmigoSecretoDrawRulesTest extends TestCase
         $this->get(route('pwa.participant'))->assertDontSee($old->name);
 
         $active = $group->draws()->create(['status' => 'completed', 'drawn_at' => now()]);
-        $active->assignments()->create(['giver_id' => $ana->id, 'receiver_id' => $bea->id]);
+        $assignment = $active->assignments()->create(['giver_id' => $ana->id, 'receiver_id' => $bea->id]);
+        $active->snapshotPair($assignment, $ana->name, $bea->name);
         $this->postJson(route('participant.status.update'), [
             'participant_id' => $ana->id, 'draw_id' => $cancelled->id, 'field' => 'bought_gift', 'value' => 1,
         ])->assertConflict();
         $this->get(route('pwa.participant'))->assertSee($bea->name);
-        $this->patch(route('draw.schedule', $group), ['collective_reveal_at' => now()->addHours(2)->format('Y-m-d\TH:i')])
+        $this->patch(route('draw.schedule', $group), [
+            'collective_reveal_at' => now()->addHours(2)->format('Y-m-d\TH:i'),
+            'collective_reveal_timezone' => config('app.timezone'),
+        ])
             ->assertSessionHasErrors('collective_reveal_at');
         $this->travel(1)->hour();
         $this->get($collective)->assertOk()->assertSee('Ana')->assertSee('Bea')->assertDontSee($old->name);
         $this->post($cancel, ['reason' => 'Tarde demais'])->assertSessionHasErrors('reason');
+    }
+
+    public function test_cancelled_snapshots_survive_participant_removal_and_remain_private_after_a_new_draw(): void
+    {
+        Queue::fake();
+        $owner = $this->signInOrganizer();
+        $this->travelTo(now()->startOfMinute());
+        $group = $this->ownedGroup(['name' => 'Novo sorteio']);
+        $removed = $group->participants()->create(['name' => 'Pessoa removida', 'email' => 'reservado@example.test']);
+        $group->participants()->create(['name' => 'Ana']);
+        $group->participants()->create(['name' => 'Bia']);
+        $edit = route('groups.edit', $group);
+        $store = route('draw.store', $group);
+        $schedule = route('draw.schedule', $group);
+        $collective = route('dashboard.revealed-friends', $group);
+        $firstRelease = now()->addHour();
+        $zone = 'America/Manaus';
+        $data = ['collective_reveal_at' => $firstRelease->copy()->setTimezone($zone)->format('Y-m-d\TH:i')];
+
+        $this->post($store)->assertSessionHas('error');
+        $this->assertDatabaseCount('assignments', 0);
+        $this->from($edit)->patch($schedule, $data)->assertSessionHasErrors('collective_reveal_timezone');
+        $this->patch($schedule, $data + ['collective_reveal_timezone' => $zone])->assertSessionHasNoErrors();
+        $this->post($store)->assertRedirect(route('draw.show', $group));
+        $first = $group->draws()->active()->sole();
+        $this->assertEquals($firstRelease->timestamp, $first->collectiveRevealAt()->timestamp);
+        $this->assertSame($zone, $first->collectiveRevealAt()->getTimezone()->getName());
+        $this->assertSame(3, $first->pairSnapshots()->count());
+        $snapshot = $first->pairSnapshots()->get()->firstWhere('giver_name', $removed->name);
+        $this->assertNotEquals($removed->name, $snapshot->getRawOriginal('giver_name'));
+
+        $this->get($collective)->assertRedirect(route('draw.show', $group));
+        $this->post(route('draw.cancel', $group), ['reason' => 'Mudança na lista'])->assertRedirect();
+        $this->delete(route('participants.destroy', [$group, $removed]))->assertRedirect();
+        $this->assertSame(1, $first->assignments()->count());
+        $this->assertSame(3, $first->pairSnapshots()->count());
+        $this->assertSame('Pessoa removida', $snapshot->fresh()->giver_name);
+
+        $this->patch($schedule, [
+            'collective_reveal_at' => now()->addHours(2)->format('Y-m-d\TH:i'),
+            'collective_reveal_timezone' => config('app.timezone'),
+        ])->assertSessionHasNoErrors();
+        $this->post($store)->assertRedirect(route('draw.show', $group));
+        $this->get($edit)->assertSee('3 pares preservados')->assertSee('2 pares preservados')
+            ->assertDontSee('Pessoa removida')->assertDontSee('reservado@example.test');
+        $this->assertSame($firstRelease->timestamp, $first->fresh()->collectiveRevealAt()->timestamp);
+        $this->travel(1)->hour();
+        $this->get($collective)->assertRedirect(route('draw.show', $group));
+        $this->travel(1)->hour();
+        $this->get($collective)->assertOk()->assertSee('Ana')->assertSee('Bia')->assertDontSee('Pessoa removida');
+        $this->actingAs(User::factory()->organizer()->create())->get($collective)->assertForbidden();
+        $this->actingAs($owner)->get($edit)->assertOk()->assertSee('Cancelado');
+    }
+
+    public function test_group_updates_validate_budget_and_event_against_the_reveal_date(): void
+    {
+        $this->signInOrganizer();
+        $this->travelTo(now()->startOfMinute());
+        $group = $this->ownedGroup(['name' => 'Evento de teste', 'event_date' => now()->addDays(2)->toDateString(), 'budget_max' => 100]);
+        $edit = route('groups.edit', $group);
+
+        $this->from($edit)->put(route('groups.update', $group), ['name' => $group->name, 'budget_min' => '-1.00'])
+            ->assertSessionHasErrorsIn('groupDetails', 'budget_min');
+        $this->from($edit)->put(route('groups.update', $group), ['name' => $group->name, 'budget_min' => '200,00'])
+            ->assertSessionHasErrorsIn('groupDetails', 'budget_max');
+
+        foreach ([1 => false, 2 => true] as $days => $valid) {
+            $response = $this->from($edit)->patch(route('draw.schedule', $group), [
+                'collective_reveal_at' => now()->addDays($days)->format('Y-m-d\TH:i'),
+                'collective_reveal_timezone' => config('app.timezone'),
+            ]);
+            $valid ? $response->assertSessionHasNoErrors() : $response->assertSessionHasErrors('collective_reveal_at');
+        }
+        $this->from($edit)->put(route('groups.update', $group), [
+            'name' => $group->name, 'event_date' => now()->addDays(3)->toDateString(),
+        ])->assertSessionHasErrorsIn('groupDetails', 'event_date');
+        $this->assertSame(now()->addDays(2)->toDateString(), $group->fresh()->event_date);
     }
 
     public function test_database_forbids_reusing_a_giver_or_receiver_and_cancelled_draw_jobs_do_not_send(): void

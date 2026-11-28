@@ -86,7 +86,7 @@ class AmigoSecretoFlowTest extends TestCase
     public function test_confirmation_appears_once_after_a_successful_draw(): void
     {
         $this->signInOrganizer();
-        $group = $this->ownedGroup(['name' => 'Presente', 'event_date' => now()->addDays(2)->toDateString()]);
+        $group = $this->ownedGroup(['name' => 'Presente', 'event_date' => now()->addDays(2)->toDateString(), 'collective_reveal_at' => now()->addDays(2), 'collective_reveal_timezone' => config('app.timezone')]);
         $group->participants()->create(['name' => 'Ana']);
 
         $this->post(route('draw.store', $group))

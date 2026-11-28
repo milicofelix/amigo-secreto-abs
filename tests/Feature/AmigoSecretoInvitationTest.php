@@ -94,7 +94,7 @@ class AmigoSecretoInvitationTest extends TestCase
     {
         Mail::fake();
         $this->signInOrganizer();
-        $group = $this->ownedGroup(['name' => 'Grupo reservado']);
+        $group = $this->ownedGroup(['name' => 'Grupo reservado', 'collective_reveal_at' => now()->addDay(), 'collective_reveal_timezone' => config('app.timezone')]);
         $group->participants()->create(['name' => 'Confirmado', 'email' => 'sim@example.test']);
         $other = $group->participants()->create(['name' => 'Nome secreto', 'email' => 'nao@example.test', 'wishlist' => 'Desejo secreto']);
         $other->forceFill(['draw_email_enabled' => false])->save();

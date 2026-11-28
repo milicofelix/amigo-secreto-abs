@@ -1,6 +1,18 @@
 <section class="mt-6 rounded bg-white p-4 shadow">
     <h2 class="mb-3 text-xl font-semibold">Histórico do sorteio</h2>
-    <ol class="divide-y">
+    @if ($drawHistory->isNotEmpty())
+        <ul class="mb-5 divide-y" aria-label="Sorteios registrados">
+            @foreach ($drawHistory as $entry)
+                <li class="py-2">
+                    <strong>Sorteio #{{ $entry->id }}</strong>
+                    <span class="ml-2">{{ $entry->cancelled_at ? 'Cancelado' : 'Confirmado' }}</span>
+                    <span class="ml-2 text-sm text-gray-600">{{ $entry->pair_snapshots_count }} {{ $entry->pair_snapshots_count === 1 ? 'par preservado' : 'pares preservados' }}</span>
+                </li>
+            @endforeach
+        </ul>
+        <div class="mb-4">{{ $drawHistory->links() }}</div>
+    @endif
+    <ol class="divide-y" aria-label="Eventos do sorteio">
         @forelse ($history as $event)
             <li class="py-2">
                 <time datetime="{{ $event->created_at->toIso8601String() }}" class="text-sm text-gray-600">

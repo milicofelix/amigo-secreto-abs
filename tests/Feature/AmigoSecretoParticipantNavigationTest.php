@@ -24,7 +24,8 @@ class AmigoSecretoParticipantNavigationTest extends TestCase
             'name' => 'Outra pessoa', 'email' => 'reservado@example.test', 'wishlist' => 'Preferência privada',
         ]);
         $draw = $group->draws()->create(['drawn_at' => now(), 'status' => 'completed']);
-        $draw->assignments()->create(['giver_id' => $member->id, 'receiver_id' => $receiver->id]);
+        $assignment = $draw->assignments()->create(['giver_id' => $member->id, 'receiver_id' => $receiver->id]);
+        $draw->snapshotPair($assignment, $member->name, $receiver->name);
         $code = app(ParticipantInvitation::class)->issue($member);
 
         Auth::logout();

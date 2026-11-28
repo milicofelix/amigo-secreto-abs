@@ -106,21 +106,14 @@ class DashboardController extends Controller
     public function revealedFriends(Group $group)
     {
         return $group->withDrawLock(function (Group $locked) {
-            if (!$locked->canRevealCollectively()) {
+            $draw = $locked->draws()->active()->latest('id')->first();
+            if ($draw && !$draw->canRevealCollectively()) {
                 return redirect()
                     ->route('draw.show', $locked)
                     ->with('warning', 'A revelação coletiva ainda não está disponível.');
             }
 
-            $drawId = $locked->draws()->active()->latest('id')->value('id');
-            $results = \DB::table('assignments as a')
-                ->join('participants as g', 'g.id', '=', 'a.giver_id')
-                ->join('participants as r', 'r.id', '=', 'a.receiver_id')
-                ->where('a.draw_id', $drawId)
-                ->where('g.group_id', $locked->id)->where('r.group_id', $locked->id)
-                ->orderBy('g.name')
-                ->select(['g.name as quem_tirou', 'r.name as quem_foi_tirado'])
-                ->get();
+            $results = $draw?->pairSnapshots()->get()->sortBy('giver_name', SORT_NATURAL | SORT_FLAG_CASE) ?? collect();
 
             return view('amigo-secreto.dashboard.revealed-friends', ['group' => $locked, 'results' => $results]);
         });

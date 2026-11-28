@@ -20,7 +20,7 @@ class AmigoSecretoVerifiedIdentityTest extends TestCase
     public function test_invite_and_organizer_session_cannot_reveal_a_verified_members_result(): void
     {
         $organizer = $this->signInOrganizer();
-        $group = $this->ownedGroup(['name' => 'Grupo protegido', 'collective_reveal_at' => now()->addDays(2)]);
+        $group = $this->ownedGroup(['name' => 'Grupo protegido', 'collective_reveal_at' => now()->addDays(2), 'collective_reveal_timezone' => config('app.timezone')]);
         $group->forceFill(['participant_identity_required_at' => now()])->save();
         $member = $group->participants()->create(['name' => 'Ana', 'email' => 'ana@example.test']);
         $other = $group->participants()->create(['name' => 'Bia', 'email' => 'bia@example.test']);

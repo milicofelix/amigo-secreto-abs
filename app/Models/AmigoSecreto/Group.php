@@ -21,6 +21,7 @@ class Group extends Model
         'event_date',
         'event_location',
         'collective_reveal_at',
+        'collective_reveal_timezone',
     ];
 
     protected $casts = [
@@ -97,14 +98,8 @@ class Group extends Model
 
     public function collectiveRevealAt(): ?CarbonInterface
     {
-        return $this->collective_reveal_at ?? ($this->event_date ? Carbon::parse($this->event_date)->startOfDay() : null);
-    }
-
-    public function canRevealCollectively(): bool
-    {
-        $release = $this->collectiveRevealAt();
-
-        return $release && now()->greaterThanOrEqualTo($release);
+        return $this->collective_reveal_at?->setTimezone($this->collective_reveal_timezone ?? config('app.timezone'))
+            ?? ($this->event_date ? Carbon::parse($this->event_date)->startOfDay() : null);
     }
 
     public function withDrawLock(Closure $operation): mixed

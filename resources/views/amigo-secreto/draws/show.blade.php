@@ -58,8 +58,8 @@
             @endif
 
             @if($draw)
-                @if ($revealAt = $group->collectiveRevealAt())
-                    <p class="text-center text-gray-700">Revelação coletiva em {{ $revealAt->format('d/m/Y H:i') }} (horário de Brasília).</p>
+                @if ($revealAt = $draw->collectiveRevealAt())
+                    <p class="text-center text-gray-700">Revelação coletiva em {{ $revealAt->format('d/m/Y H:i') }} ({{ $revealAt->getTimezone()->getName() }}).</p>
                 @else
                     <p class="text-center text-gray-700">A revelação coletiva ainda precisa ser agendada no grupo.</p>
                 @endif
