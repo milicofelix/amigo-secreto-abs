@@ -21,5 +21,5 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(fn () => route('home', absolute: false));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['code']);
+        $exceptions->dontFlash(['code', 'token', 'invite', 'otp', 'phone']);
     })->create()->usePublicPath(dirname(__DIR__).'/public_html');

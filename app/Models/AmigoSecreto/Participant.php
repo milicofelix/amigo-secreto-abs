@@ -32,7 +32,7 @@ class Participant extends Model
 
     protected $hidden = [
         'pwa_access_hash', 'invite_code', 'invite_recovery_hash', 'invite_recovery_expires_at',
-        'email_lookup_hash', 'secret_key', 'email', 'whatsapp', 'photo', 'wishlist',
+        'email_lookup_hash', 'expected_identity_hash', 'expected_identity_phone_hash', 'invite_identity_hash', 'invite_identity_phone_hash', 'secret_key', 'email', 'whatsapp', 'photo', 'wishlist',
     ];
 
     public function hasActiveInvite(): bool
@@ -43,6 +43,22 @@ class Participant extends Model
     public function scopeWithActiveInvite($query)
     {
         return $query->whereNotNull('pwa_access_hash')->where('invite_expires_at', '>', now());
+    }
+
+    public function scopeAllowsLegacyAccess($query)
+    {
+        return $query->whereNull('identity_id')->whereNull('expected_identity_hash')->whereNull('expected_identity_phone_hash')
+            ->whereHas('group', fn ($group) => $group->whereNull('participant_identity_required_at'));
+    }
+
+    public function requiresVerifiedIdentity(): bool
+    {
+        return (bool) ($this->identity_id || $this->expected_identity_hash || $this->expected_identity_phone_hash || $this->group->participant_identity_required_at);
+    }
+
+    public function identity()
+    {
+        return $this->belongsTo(ParticipantIdentity::class, 'identity_id');
     }
 
     // 🔒 Criptografa ao salvar
@@ -161,9 +177,13 @@ class Participant extends Model
         );
     }
 
-    public function inviteScope(): string
+    public function inviteScope(?int $identityVersion = null): string
     {
-        return hash_hmac('sha256', $this->pwa_access_hash, config('app.key'));
+        $scope = $identityVersion === null
+            ? $this->pwa_access_hash
+            : $this->identity_id.':'.$this->id.':'.$identityVersion;
+
+        return hash_hmac('sha256', $scope, config('app.key'));
     }
 
     public function receivedAssignments()

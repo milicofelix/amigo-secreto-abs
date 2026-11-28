@@ -1,0 +1,219 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\AmigoSecreto\Group;
+use App\Models\AmigoSecreto\Participant;
+use App\Models\AmigoSecreto\ParticipantIdentity;
+use App\Models\AmigoSecreto\ParticipantIdentityLink;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class VerifiedParticipantIdentity
+{
+    public function issueLink(string $email, ?string $inviteHash, ?int $identityId, ?int $version): ?string
+    {
+        $emailHash = Participant::emailLookupHash($email);
+        $general = $this->eligibility($emailHash, $inviteHash, $identityId, false);
+        if ($general === null) {
+            return null;
+        }
+
+        ParticipantIdentityLink::where('expires_at', '<=', now())->delete();
+        $token = Str::random(48);
+        ParticipantIdentityLink::create([
+            'email' => $email,
+            'token_hash' => hash('sha256', $token),
+            'invite_hash' => $inviteHash,
+            'identity_id' => $identityId,
+            'session_version' => $version,
+            'expires_at' => now()->addMinutes(15),
+        ]);
+
+        return route('participant.identity').'#validar='.$token.($general ? '&modo=grupo' : '');
+    }
+
+    public function redeem(string $token, ?ParticipantIdentity $sessionIdentity, ?string $name): array
+    {
+        return DB::transaction(function () use ($token, $sessionIdentity, $name) {
+            $link = ParticipantIdentityLink::where('token_hash', hash('sha256', $token))
+                ->whereNull('otp_hash')->where('expires_at', '>', now())->lockForUpdate()->first();
+            if (!$link) {
+                $this->reject('O link expirou ou já foi usado. Solicite outro.');
+            }
+
+            return $this->complete($link, $sessionIdentity, $name);
+        }, 3);
+    }
+
+    public function issuePhoneCode(string $phone, string $challenge, ?string $inviteHash, ?int $identityId, ?int $version, int $expires): ?string
+    {
+        if ($expires <= now()->timestamp || $this->eligibility(ParticipantPhone::hash($phone), $inviteHash, $identityId, true) === null) {
+            return null;
+        }
+
+        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        ParticipantIdentityLink::where('expires_at', '<=', now())->delete();
+        ParticipantIdentityLink::create([
+            'phone' => $phone, 'token_hash' => hash('sha256', $challenge),
+            'otp_hash' => $this->phoneProof($challenge, $code), 'invite_hash' => $inviteHash,
+            'identity_id' => $identityId, 'session_version' => $version, 'expires_at' => Carbon::createFromTimestamp($expires, config('app.timezone')),
+        ]);
+
+        return $code;
+    }
+
+    public function redeemPhone(string $challenge, string $code, ?ParticipantIdentity $sessionIdentity, ?string $name): array
+    {
+        $result = DB::transaction(function () use ($challenge, $code, $sessionIdentity, $name) {
+            $link = ParticipantIdentityLink::where('token_hash', hash('sha256', $challenge))->whereNotNull('otp_hash')
+                ->where('expires_at', '>', now())->lockForUpdate()->first();
+
+            if (!$link || $link->otp_attempts >= 5) {
+                return null;
+            }
+            if (!hash_equals($link->otp_hash, $this->phoneProof($challenge, $code))) {
+                $link->increment('otp_attempts');
+
+                return null;
+            }
+
+            return $this->complete($link, $sessionIdentity, $name);
+        }, 3);
+
+        if (!$result) {
+            throw ValidationException::withMessages(['otp' => 'Código inválido, vencido ou limite de tentativas atingido. Você pode solicitar outro código.']);
+        }
+
+        return $result;
+    }
+
+    private function phoneProof(string $challenge, string $code): string
+    {
+        return hash_hmac('sha256', 'participant-whatsapp:'.$challenge.':'.$code, config('app.key'));
+    }
+
+    private function eligibility(string $hash, ?string $inviteHash, ?int $identityId, bool $phone): ?bool
+    {
+        if (!$inviteHash) {
+            return $identityId || ParticipantIdentity::where($phone ? 'phone_hash' : 'email_hash', $hash)->exists() ? false : null;
+        }
+
+        $general = Group::where('join_invite_hash', $inviteHash)->whereNotNull('participant_identity_required_at')
+            ->where('join_invite_expires_at', '>', now())->exists();
+        if ($general) {
+            return true;
+        }
+
+        return Participant::where('pwa_access_hash', $inviteHash)
+            ->where($phone ? 'invite_identity_phone_hash' : 'invite_identity_hash', $hash)
+            ->whereNull('identity_id')->withActiveInvite()->exists() ? false : null;
+    }
+
+    private function complete(ParticipantIdentityLink $link, ?ParticipantIdentity $sessionIdentity, ?string $name): array
+    {
+        $byPhone = $link->phone !== null;
+        $contact = $byPhone ? $link->phone : $link->email;
+        $field = $byPhone ? 'phone' : 'email';
+        $hash = $byPhone ? ParticipantPhone::hash($contact) : Participant::emailLookupHash($contact);
+        $column = $field.'_hash';
+
+        if ($link->identity_id) {
+            if ($sessionIdentity?->id !== $link->identity_id) {
+                $this->reject('Confirme a troca no navegador em que você solicitou a alteração.');
+            }
+            $identity = ParticipantIdentity::lockForUpdate()->findOrFail($link->identity_id);
+            if ($link->session_version !== $identity->session_version
+                || ParticipantIdentity::where($column, $hash)->whereKeyNot($identity->id)->exists()) {
+                $this->reject('A alteração não está disponível. Use outro contato.');
+            }
+            $identity->forceFill([
+                $field => $contact, $column => $hash, 'verified_at' => now(),
+                'session_version' => $identity->session_version + 1,
+            ])->save();
+            $this->record($byPhone ? 'phone_changed' : 'contact_changed', $identity->id);
+        } elseif ($link->invite_hash) {
+            $identity = ParticipantIdentity::firstOrCreate([$column => $hash], [
+                $field => $contact, 'verified_at' => now(),
+            ]);
+            $identity = ParticipantIdentity::lockForUpdate()->findOrFail($identity->id);
+            if ($identity->{$column} !== $hash) {
+                $this->reject('O contato mudou. Solicite outro código.');
+            }
+        } else {
+            $identity = ParticipantIdentity::where($column, $hash)->lockForUpdate()->first();
+            if (!$identity) {
+                $this->reject('Este acesso não é mais válido. Solicite outro.');
+            }
+        }
+
+        $participantId = $link->invite_hash ? $this->join($identity, $link->invite_hash, $name, $byPhone) : null;
+        $link->delete();
+
+        return [$identity, $participantId, (bool) $link->invite_hash];
+    }
+
+    private function join(ParticipantIdentity $identity, string $inviteHash, ?string $name, bool $byPhone): ?int
+    {
+        $individual = Participant::where('pwa_access_hash', $inviteHash)->first();
+        if ($individual) {
+            return $individual->group->withDrawLock(function (Group $group) use ($individual, $identity, $inviteHash, $byPhone) {
+                $member = $group->participants()->lockForUpdate()->findOrFail($individual->id);
+                $expected = $byPhone ? $member->invite_identity_phone_hash : $member->invite_identity_hash;
+                $authenticated = $byPhone ? $identity->phone_hash : $identity->email_hash;
+
+                if (!$expected || !$authenticated || !hash_equals($expected, $authenticated) || $member->identity_id
+                    || !$member->hasActiveInvite() || !hash_equals($member->pwa_access_hash, $inviteHash)
+                    || $group->participants()->where('identity_id', $identity->id)->exists()) {
+                    $this->reject('O convite está indisponível para esta conta. Confira o e-mail ou fale com o organizador.');
+                }
+
+                $member->forceFill(['identity_id' => $identity->id, 'expected_identity_hash' => null, 'expected_identity_phone_hash' => null, 'last_access_at' => now(),
+                    'pwa_access_hash' => null, 'invite_code' => null, 'invite_expires_at' => null, 'invite_identity_hash' => null, 'invite_identity_phone_hash' => null,
+                    'invite_recovery_hash' => null, 'invite_recovery_expires_at' => null,
+                ])->save();
+                $this->record('membership_verified', $identity->id, $group->id, $member->id);
+
+                return $member->id;
+            });
+        }
+
+        $group = Group::where('join_invite_hash', $inviteHash)->first();
+        if (!$group) {
+            $this->reject('O convite expirou ou foi revogado.');
+        }
+
+        return $group->withDrawLock(function (Group $locked) use ($identity, $inviteHash, $name) {
+            if (!$locked->participant_identity_required_at || $locked->join_invite_hash !== $inviteHash
+                || !$locked->join_invite_expires_at?->isFuture()) {
+                $this->reject('O convite expirou ou foi revogado.');
+            }
+            $member = $locked->participants()->where('identity_id', $identity->id)->first();
+            if ($member) {
+                return $member->id;
+            }
+            if ($locked->draws()->where('status', 'completed')->exists() || !$name) {
+                $this->reject('Informe seu nome. Solicitações estão disponíveis antes do primeiro sorteio do grupo.');
+            }
+
+            $locked->joinRequests()->firstOrCreate(['identity_id' => $identity->id], ['name' => $name]);
+
+            return null;
+        });
+    }
+
+    public function record(string $type, ?int $identity, ?int $group = null, ?int $member = null): void
+    {
+        DB::table('participant_identity_events')->insert([
+            'identity_id' => $identity, 'group_id' => $group, 'participant_id' => $member,
+            'type' => $type, 'created_at' => now(),
+        ]);
+    }
+
+    private function reject(string $message): never
+    {
+        throw ValidationException::withMessages(['token' => $message]);
+    }
+}

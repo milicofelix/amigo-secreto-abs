@@ -49,6 +49,9 @@ class GroupController extends Controller
 
         $group = new Group($validated);
         $group->user()->associate($request->user());
+        if (config('features.verified_participants')) {
+            $group->participant_identity_required_at = now();
+        }
         $group->save();
 
         return redirect()->route('groups.index', ['year' => $group->eventYear()])->with('success', 'Grupo criado com sucesso!');
@@ -71,7 +74,11 @@ class GroupController extends Controller
         $history = DrawEvent::whereIn('draw_id', $group->draws()->select('id'))->with('actor:id,name')
             ->latest('created_at')->latest('id')->simplePaginate(10, pageName: 'historico');
 
-        return view('amigo-secreto.groups.edit', compact('group', 'hasCompletedDraw', 'history'));
+        $joinRequests = $group->participant_identity_required_at && !$group->draws()->where('status', 'completed')->exists()
+            ? $group->joinRequests()->where('status', 'pending')->with('identity:id,email,phone')->get()
+            : null;
+
+        return view('amigo-secreto.groups.edit', compact('group', 'hasCompletedDraw', 'history', 'joinRequests'));
     }
 
     /**

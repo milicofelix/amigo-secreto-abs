@@ -25,6 +25,38 @@
     @endif
 
 
+    @if ($group->participant_identity_required_at)
+        <section class="bg-white p-4 shadow rounded mb-6">
+            <h2 class="text-xl font-semibold">Ingresso no grupo</h2>
+            <p>Os participantes confirmam o próprio contato antes do sorteio.</p>
+            @if ($joinRequests !== null)
+                @if ($group->join_invite_expires_at?->isFuture())
+                    <label for="group-invite">Link para solicitar ingresso</label>
+                    <input id="group-invite" class="block w-full border rounded p-2" readonly
+                           value="{{ route('participant.identity').'#ingresso='.$group->join_invite_code }}">
+                    <form class="mt-2" method="POST" action="{{ route('groups.join.destroy', $group, absolute: false) }}">
+                        @csrf @method('DELETE')
+                        <button class="text-red-700 underline">Revogar link geral</button>
+                    </form>
+                @else
+                    <form class="mt-2" method="POST" action="{{ route('groups.join.store', $group, absolute: false) }}">
+                        @csrf
+                        <button class="rounded border border-indigo-600 px-3 py-2">Gerar link geral</button>
+                    </form>
+                @endif
+
+                @foreach ($joinRequests as $joinRequest)
+                    <form class="mt-3 flex flex-wrap items-center gap-3" method="POST"
+                          action="{{ route('groups.join.approve', [$group, $joinRequest], absolute: false) }}">
+                        @csrf
+                        <span>{{ $joinRequest->name }} · {{ $joinRequest->identity->email ?? '+'.$joinRequest->identity->phone }}</span>
+                        <button class="rounded bg-green-700 px-3 py-2 text-white">Aprovar ingresso</button>
+                    </form>
+                @endforeach
+            @endif
+        </section>
+    @endif
+
     {{-- Participantes --}}
     <div class="bg-white p-4 shadow rounded mb-6">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -95,7 +127,14 @@
                 <tbody>
                 @foreach($group->participants as $p)
                     <tr>
-                        <td class="p-2 border">{{ $p->name }}</td>
+                        <td class="p-2 border">
+                            {{ $p->name }}
+                            @if ($p->identity_id)
+                                <small class="block text-green-700">Conta verificada</small>
+                            @elseif ($group->participant_identity_required_at || $p->expected_identity_hash || $p->expected_identity_phone_hash)
+                                <small class="block text-gray-600">Aguardando confirmação</small>
+                            @endif
+                        </td>
                         <td class="p-2 border">{{ $p->masked_email }}</td>
                         <td class="p-2 border">
                             {{ $p->whatsapp ? $p->masked_whatsapp : (filled($p->getRawOriginal('whatsapp')) ? 'Número indisponível' : '—') }}

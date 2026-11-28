@@ -7,12 +7,36 @@ Evoluir o projeto em quatro fases. Cada fase termina com critérios de aceite e 
 **Objetivo**  
 O convite abre o ingresso no grupo. O resultado individual exige a sessão da conta verificada que está vinculada ao participante.
 
-- [ ] Definir como participantes sem e-mail verificam a identidade e recuperam o acesso. Para o fluxo com e-mail, validar a entrega real em homologação antes de migrar grupos.
-- [ ] Permitir que a pessoa confirme o ingresso com uma conta e verifique um contato que controla. Um convite individual só pode ser aceito pela identidade esperada. Um link genérico abre uma solicitação de ingresso.
-- [ ] Vincular a conta verificada à participação no grupo. Alterações de contato ou de vínculo exigem autorização do titular e geram registro. O organizador acompanha o estado do convite e da participação.
-- [ ] Revisar as rotas do portal para autorizar a leitura pela conta e pelo vínculo com o grupo. Preservar a navegação de leitura e o horário da revelação coletiva.
-- [ ] Separar expiração do convite, sessão e recuperação. Definir a validade do convite de acordo com o evento. Usar recuperação de uso único por um canal verificado.
-- [ ] Migrar grupos existentes sem alterar os pares já sorteados. Confirmar o vínculo com os participantes em homologação e invalidar o acesso ao resultado por códigos e sessões antigos no momento da transição.
+- [x] Permitir ingresso individual pelo e-mail ou WhatsApp autorizado e solicitação de ingresso por link geral, com aprovação do organizador.
+- [x] Vincular a conta verificada à participação. Registrar a vinculação e a troca de e-mail confirmada pelo titular. Exibir o estado da participação para o organizador.
+- [x] Autorizar o portal pela conta e pelo vínculo com o grupo. Preservar a navegação de leitura e a liberação coletiva.
+- [x] Separar validade do convite, sessão e recuperação. O convite vale por pelo menos 30 dias e até sete dias após a revelação, se esse prazo for maior. O link de e-mail vale 15 minutos, com uso único.
+- [x] Implementar a transição por grupo, com conferência prévia do contato e preservação dos pares.
+- [ ] Validar entrega real por e-mail em homologação antes de iniciar a vinculação de grupos de produção.
+- [x] Implementar o WhatsApp para ingresso, acesso e recuperação de quem não tem e-mail. Validar o fluxo com a API simulada.
+- [ ] Confirmar recebimento real de código pelo WhatsApp em homologação.
+
+### Preparação e transição
+
+Novos grupos criados no painel usam identidade verificada por padrão. Antes de confirmar o sorteio, vincule todos os participantes e agende uma revelação coletiva futura. Configure os canais que serão usados. Com fila assíncrona, o e-mail usa `emails` e o WhatsApp usa a fila padrão. O transporte de e-mail em log serve para desenvolvimento. A migração de esquema mantém os grupos antigos no modo anterior.
+
+Para habilitar o WhatsApp, configure `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` e `WHATSAPP_AUTH_TEMPLATE` no ambiente. Use um template de autenticação aprovado, com botão **Copiar código** e validade de cinco minutos. O idioma padrão é `pt_BR` e pode ser alterado com `WHATSAPP_AUTH_LANGUAGE`. A URL da API de autenticação pode ser ajustada com `WHATSAPP_AUTH_API_URL`. [Configuração do template na Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/authentication-templates/copy-code-button-authentication-templates)
+
+O participante solicita o código pelo próprio navegador e confirma nele. O código tem seis dígitos, vale cinco minutos, funciona uma vez e aceita até cinco tentativas. O titular pode adicionar ou alterar o celular em **Minha conta**.
+
+Em homologação, faça a transição com um grupo de teste. Para uma participação existente, um operador com acesso ao terminal deve conferir o contato diretamente com o titular e registrá-lo antes de o organizador emitir o novo convite.
+
+```bash
+php artisan amigo-secreto:identidade-grupo ID_DO_GRUPO ID_DO_PARTICIPANTE CONTATO_CONFERIDO
+```
+
+Use o e-mail conferido ou o celular com DDD ou código internacional. Esse passo encerra o acesso antigo daquela participação. Emita um novo convite individual no painel, confirme o vínculo usando o contato conferido e repita com os demais. Depois que todos estiverem vinculados, finalize a transição do grupo.
+
+```bash
+php artisan amigo-secreto:identidade-grupo ID_DO_GRUPO --activate
+```
+
+Use os mesmos comandos com o prefixo `docker compose exec app` no Docker. O comando de ativação exige que todas as participações estejam vinculadas.
 
 **Critério de aceite**  
 O participante verificado acessa seu resultado. O organizador ou outra pessoa com o convite em mãos recebe acesso apenas ao fluxo de ingresso. A recuperação devolve o acesso à conta correta e os pares dos grupos migrados permanecem iguais.
@@ -21,7 +45,9 @@ O participante verificado acessa seu resultado. O organizador ou outra pessoa co
 
 1. Abra o convite em uma janela anônima e tente ir ao resultado antes de confirmar a conta. Repita com uma conta diferente da esperada.
 2. Confirme a conta correta. Navegue pelo dashboard do grupo, pelo sorteio e pelo resultado individual. Antes do horário coletivo, confira se só aparece o próprio par.
-3. Teste a recuperação em outro navegador. Em um grupo migrado de teste, repita a tentativa por um código ou sessão antiga e confirme o acesso com a conta verificada.
+3. Abra o link geral em outra conta. Confira que a solicitação aparece no painel e que o dashboard só fica disponível após a aprovação.
+4. Teste a recuperação em outro navegador. Em um grupo migrado de teste, repita a tentativa por um código ou sessão antiga e confirme o acesso com a conta verificada.
+5. Cadastre um participante só com WhatsApp. Em uma janela anônima, abra o convite e escolha **Receber código pelo WhatsApp**. Tente primeiro um número diferente do autorizado. Em seguida, use o número correto e confirme no mesmo navegador com o código recebido. Saia e solicite outro código para recuperar a conta sem usar o convite.
 
 Commit sugerido — `git c "feat: vincula o resultado à conta verificada do participante"`
 

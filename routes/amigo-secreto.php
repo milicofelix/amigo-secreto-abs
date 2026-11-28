@@ -3,6 +3,8 @@
 use App\Http\Controllers\AmigoSecreto\AsDrawController;
 use App\Http\Controllers\AmigoSecreto\DashboardController;
 use App\Http\Controllers\AmigoSecreto\GroupController;
+use App\Http\Controllers\AmigoSecreto\GroupJoinController;
+use App\Http\Controllers\AmigoSecreto\ParticipantIdentityController;
 use App\Http\Controllers\AmigoSecreto\ParticipantController;
 use App\Http\Controllers\AmigoSecreto\ParticipantImportController;
 use App\Http\Controllers\AmigoSecreto\ParticipantInvitationController;
@@ -35,6 +37,9 @@ Route::middleware(['auth', 'can:access-organizer', 'cache.headers:private;no_sto
         Route::post('participants/{participant}/qr', [ParticipantInvitationController::class, 'store'])->name('participants.invite.store');
         Route::delete('participants/{participant}/qr', [ParticipantInvitationController::class, 'destroy'])->name('participants.invite.destroy');
         Route::get('participants/{participant}/photo', [ParticipantController::class, 'photo'])->name('participants.photo');
+        Route::post('ingresso', [GroupJoinController::class, 'store'])->name('groups.join.store');
+        Route::delete('ingresso', [GroupJoinController::class, 'destroy'])->name('groups.join.destroy');
+        Route::post('ingresso/{joinRequest}/aprovar', [GroupJoinController::class, 'approve'])->name('groups.join.approve');
         Route::post('restrictions', [RestrictionController::class, 'store'])->name('restrictions.store');
         Route::delete('restrictions/{restriction}', [RestrictionController::class, 'destroy'])->name('restrictions.destroy');
         Route::patch('draw/revelacao', [GroupController::class, 'scheduleReveal'])->name('draw.schedule');
@@ -65,6 +70,20 @@ Route::prefix('reveal')->middleware(VerifyPwaParticipant::class)->group(function
 });
 
 Route::middleware(VerifyPwaParticipant::class)->group(function () {
+    Route::get('participante/acesso', [ParticipantIdentityController::class, 'show'])->name('participant.identity');
+    Route::post('participante/acesso/enviar', [ParticipantIdentityController::class, 'requestLink'])
+        ->middleware('throttle:verified-participant-link')->name('participant.identity.link');
+    Route::post('participante/acesso/confirmar', [ParticipantIdentityController::class, 'verify'])
+        ->middleware('throttle:verified-participant-code')->name('participant.identity.verify');
+    Route::post('participante/acesso/grupo', [ParticipantIdentityController::class, 'select'])->name('participant.identity.select');
+    Route::post('participante/acesso/email', [ParticipantIdentityController::class, 'changeEmail'])
+        ->middleware('throttle:verified-participant-link')->name('participant.identity.email');
+    Route::post('participante/acesso/whatsapp', [ParticipantIdentityController::class, 'requestPhone'])
+        ->middleware('throttle:verified-participant-whatsapp')->name('participant.identity.whatsapp');
+    Route::post('participante/acesso/whatsapp/confirmar', [ParticipantIdentityController::class, 'verifyPhone'])
+        ->middleware('throttle:verified-participant-code')->name('participant.identity.whatsapp.verify');
+    Route::post('participante/acesso/celular', [ParticipantIdentityController::class, 'changePhone'])
+        ->middleware('throttle:verified-participant-whatsapp')->name('participant.identity.phone');
     Route::get('meu-amigo', [ParticipantPwaController::class, 'show'])->name('pwa.participant');
     Route::post('meu-amigo/verificar', [ParticipantPwaController::class, 'verify'])
         ->middleware('throttle:participant-code')->name('pwa.participant.verify');

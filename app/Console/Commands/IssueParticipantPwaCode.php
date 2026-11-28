@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\AmigoSecreto\Participant;
 use App\Services\ParticipantInvitation;
 use Illuminate\Console\Command;
+use Illuminate\Validation\ValidationException;
 
 class IssueParticipantPwaCode extends Command
 {
@@ -15,16 +16,25 @@ class IssueParticipantPwaCode extends Command
     public function handle(ParticipantInvitation $invitations): int
     {
         $participant = Participant::find($this->argument('participant'));
-        $code = $participant ? $invitations->issue($participant, $this->option('rotate')) : null;
+        try {
+            $code = $participant ? $invitations->issue($participant, $this->option('rotate')) : null;
+        } catch (ValidationException $exception) {
+            $this->error($exception->validator->errors()->first());
+
+            return self::FAILURE;
+        }
 
         if (!$code) {
-            $this->error('Participante inexistente ou convite ativo. Use --rotate para substituir um convite ativo.');
+            $this->error('Participante inexistente, conta já vinculada ou convite ativo. Use --rotate para substituir um convite ativo.');
 
             return self::FAILURE;
         }
 
         $this->line($code);
-        $this->info('Entregue este código em particular ao participante. Ele vale por 30 dias e fica disponível na tela de convite do organizador.');
+        $this->info('Entregue este código em particular ao participante. A validade está na tela de convite do organizador.');
+        if ($participant->requiresVerifiedIdentity()) {
+            $this->line(route('participant.identity').'#ingresso='.$code);
+        }
 
         return self::SUCCESS;
     }

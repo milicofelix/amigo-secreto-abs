@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AmigoSecreto\Participant;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class ParticipantInvitation
 {
@@ -16,8 +17,11 @@ class ParticipantInvitation
 
     public function issue(Participant $participant, bool $replace = false): ?string
     {
-        return DB::transaction(function () use ($participant, $replace) {
+        return $participant->group->withDrawLock(function () use ($participant, $replace) {
             $current = $participant->newQuery()->lockForUpdate()->findOrFail($participant->id);
+            if ($current->identity_id) {
+                return null;
+            }
             if ($current->hasActiveInvite() && !$replace) {
                 return null;
             }
@@ -28,10 +32,10 @@ class ParticipantInvitation
 
     public function revoke(Participant $participant): void
     {
-        $participant->newQuery()->whereKey($participant->id)->update([
-            'pwa_access_hash' => null, 'invite_code' => null, 'invite_expires_at' => null,
+        $participant->group->withDrawLock(fn () => $participant->newQuery()->whereKey($participant->id)->whereNull('identity_id')->update([
+            'pwa_access_hash' => null, 'invite_code' => null, 'invite_expires_at' => null, 'invite_identity_hash' => null, 'invite_identity_phone_hash' => null,
             ...self::CLEAR_RECOVERY,
-        ]);
+        ]));
     }
 
     public function recoveryLinks(string $email): array
@@ -39,12 +43,12 @@ class ParticipantInvitation
         $lookup = Participant::emailLookupHash($email);
         $links = [];
 
-        $participants = Participant::with('group:id,name')
+        $participants = Participant::allowsLegacyAccess()->with('group:id,name')
             ->where('email_lookup_hash', $lookup)->whereNotNull('pwa_access_hash');
 
         foreach ($participants->lazyById() as $participant) {
             $code = Str::random(self::RECOVERY_LENGTH);
-            $updated = Participant::whereKey($participant->id)->where('email_lookup_hash', $lookup)
+            $updated = Participant::allowsLegacyAccess()->whereKey($participant->id)->where('email_lookup_hash', $lookup)
                 ->where('pwa_access_hash', $participant->pwa_access_hash)
                 ->update([
                     'invite_recovery_hash' => hash('sha256', $code),
@@ -65,7 +69,7 @@ class ParticipantInvitation
 
         return DB::transaction(function () use ($code, $hash) {
             if (strlen($code) === self::RECOVERY_LENGTH) {
-                $participant = Participant::whereNotNull('pwa_access_hash')->where('invite_recovery_hash', $hash)
+                $participant = Participant::allowsLegacyAccess()->whereNotNull('pwa_access_hash')->where('invite_recovery_hash', $hash)
                     ->where('invite_recovery_expires_at', '>', now())->lockForUpdate()->first();
 
                 if ($participant && !$participant->hasActiveInvite()) {
@@ -74,7 +78,7 @@ class ParticipantInvitation
                     $participant->forceFill(self::CLEAR_RECOVERY)->save();
                 }
             } else {
-                $participant = Participant::withActiveInvite()->where('pwa_access_hash', $hash)->lockForUpdate()->first();
+                $participant = Participant::allowsLegacyAccess()->withActiveInvite()->where('pwa_access_hash', $hash)->lockForUpdate()->first();
             }
 
             $participant?->update(['last_access_at' => now()]);
@@ -85,11 +89,28 @@ class ParticipantInvitation
 
     private function writeInvite(Participant $participant): string
     {
+        $verified = $participant->requiresVerifiedIdentity();
+        $expected = $participant->expected_identity_hash;
+        $expectedPhone = $participant->expected_identity_phone_hash;
+        if ($verified && !$expected && !$expectedPhone && !$participant->givenAssignments()->exists() && !$participant->receivedAssignments()->exists()) {
+            $expected = $participant->email_lookup_hash;
+            $expectedPhone = ParticipantPhone::lookupHash($participant->whatsapp);
+        }
+        if ($verified && !$expected && !$expectedPhone) {
+            throw ValidationException::withMessages(['invite' => 'Cadastre um e-mail ou celular válido, ou autorize o contato legado pelo terminal.']);
+        }
+
+        if ($verified && !$expected && !ParticipantWhatsApp::enabled()) {
+            throw ValidationException::withMessages(['invite' => 'Configure o WhatsApp de autenticação para emitir convites só com celular.']);
+        }
+
         $code = Str::random(self::CODE_LENGTH);
         $participant->forceFill([
             'pwa_access_hash' => hash('sha256', $code),
             'invite_code' => $code,
-            'invite_expires_at' => now()->addDays(30),
+            'invite_identity_hash' => $expected,
+            'invite_identity_phone_hash' => $expectedPhone,
+            'invite_expires_at' => $verified ? $participant->group->inviteExpiration() : now()->addDays(30),
             ...self::CLEAR_RECOVERY,
         ])->save();
 

@@ -38,21 +38,23 @@ class SendDrawEmail implements ShouldBeUnique, ShouldQueue
         }
 
         $recipients = Participant::whereIn('id', $draw->assignments()->select('giver_id'))
-            ->where('group_id', $draw->group_id)->where('draw_email_enabled', true)->whereNotNull('email');
+            ->where('group_id', $draw->group_id)->where('draw_email_enabled', true)->where(fn ($query) => $query->whereNotNull('identity_id')->orWhereNotNull('email'))
+            ->with('identity:id,email');
         $retry = false;
         foreach ($recipients->lazyById() as $participant) {
             if (!AsDraw::active()->whereKey($draw->id)->exists()) {
                 return;
             }
 
-            if (!filter_var($participant->email, FILTER_VALIDATE_EMAIL)
+            $email = $participant->identity_id ? $participant->identity?->email : $participant->email;
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)
                 || $draw->events()->where('type', 'email_sent')->where('details->participant_id', $participant->id)->exists()) {
                 continue;
             }
 
             $type = 'email_sent';
             try {
-                Mail::to($participant->email)->send(new SecretFriendNotification);
+                Mail::to($email)->send(new SecretFriendNotification);
             } catch (\Throwable) {
                 $type = 'email_failed';
                 $retry = true;

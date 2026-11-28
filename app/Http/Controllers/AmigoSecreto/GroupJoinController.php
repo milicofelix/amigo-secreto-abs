@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Http\Controllers\AmigoSecreto;
+
+use App\Http\Controllers\Controller;
+use App\Models\AmigoSecreto\Group;
+use App\Models\AmigoSecreto\ParticipantJoinRequest;
+use App\Services\ParticipantPhone;
+use App\Services\VerifiedParticipantIdentity;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class GroupJoinController extends Controller
+{
+    public function store(Group $group)
+    {
+        $group->modifyRoster(function (Group $locked) {
+            abort_unless($locked->participant_identity_required_at && !$locked->draws()->where('status', 'completed')->exists(), 403);
+            $code = Str::random(24);
+            $locked->forceFill([
+                'join_invite_code' => $code, 'join_invite_hash' => hash('sha256', $code),
+                'join_invite_expires_at' => $locked->inviteExpiration(),
+            ])->save();
+        });
+
+        return redirect()->route('groups.edit', $group);
+    }
+
+    public function destroy(Group $group)
+    {
+        $group->withDrawLock(fn (Group $locked) => $locked->forceFill([
+            'join_invite_code' => null, 'join_invite_hash' => null, 'join_invite_expires_at' => null,
+        ])->save());
+
+        return redirect()->route('groups.edit', $group);
+    }
+
+    public function approve(Group $group, ParticipantJoinRequest $joinRequest, VerifiedParticipantIdentity $identities)
+    {
+        $group->modifyRoster(function (Group $locked) use ($joinRequest, $identities) {
+            abort_unless($locked->participant_identity_required_at && !$locked->draws()->where('status', 'completed')->exists(), 403);
+            $request = $locked->joinRequests()->lockForUpdate()->findOrFail($joinRequest->id);
+            if ($request->status !== 'pending') {
+                return;
+            }
+
+            $identity = $request->identity;
+            $unlinked = $locked->participants()->whereNull('identity_id');
+            $emailExists = $identity->email_hash && (clone $unlinked)->where('email_lookup_hash', $identity->email_hash)->exists();
+            $phoneExists = $identity->phone_hash && $unlinked->whereNotNull('whatsapp')->select('id', 'whatsapp')->lazyById()
+                ->contains(fn ($participant) => ParticipantPhone::lookupHash($participant->whatsapp) === $identity->phone_hash);
+
+            if ($emailExists || $phoneExists) {
+                throw ValidationException::withMessages(['roster' => 'Já existe um cadastro com este contato. Use o convite individual para confirmar o cadastro existente.']);
+            }
+
+            $member = $locked->participants()->firstOrNew(['identity_id' => $identity->id]);
+            if (!$member->exists) {
+                $member->forceFill(['identity_id' => $identity->id, 'name' => $request->name])->save();
+                $identities->record('membership_verified', $identity->id, $locked->id, $member->id);
+            }
+            $request->update(['status' => 'approved']);
+        });
+
+        return redirect()->route('groups.edit', $group)->with('success', 'Participação aprovada.');
+    }
+}

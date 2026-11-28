@@ -23,7 +23,26 @@ class Group extends Model
         'collective_reveal_at',
     ];
 
-    protected $casts = ['user_id' => 'integer', 'collective_reveal_at' => 'datetime'];
+    protected $casts = [
+        'user_id' => 'integer', 'collective_reveal_at' => 'datetime',
+        'participant_identity_required_at' => 'datetime',
+        'join_invite_code' => 'encrypted', 'join_invite_expires_at' => 'datetime',
+    ];
+
+    protected $hidden = ['join_invite_code', 'join_invite_hash'];
+
+    public function joinRequests()
+    {
+        return $this->hasMany(ParticipantJoinRequest::class);
+    }
+
+    public function inviteExpiration(): CarbonInterface
+    {
+        $event = $this->collectiveRevealAt();
+        $default = now()->addDays(30);
+
+        return $event && $event->isFuture() ? $event->copy()->addDays(7)->max($default) : $default;
+    }
 
     public static function selectedYear(mixed $year): int
     {

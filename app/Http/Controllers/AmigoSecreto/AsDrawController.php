@@ -23,6 +23,14 @@ class AsDrawController extends Controller
                     throw ValidationException::withMessages(['draw' => 'Este grupo já realizou o sorteio.']);
                 }
 
+                if ($locked->participant_identity_required_at && $locked->participants()->whereNull('identity_id')->exists()) {
+                    throw ValidationException::withMessages(['draw' => 'Cada participante deve confirmar sua conta antes do sorteio.']);
+                }
+
+                if ($locked->participant_identity_required_at && !$locked->collective_reveal_at?->isFuture()) {
+                    throw ValidationException::withMessages(['draw' => 'Agende uma data e hora futuras para a revelação coletiva antes de sortear.']);
+                }
+
                 $pairs = $matcher->match($locked->participants()->get(['id', 'name']), $locked->restrictions()->get());
                 $draw = $locked->draws()->create(['drawn_at' => now(), 'status' => 'completed']);
                 foreach ($pairs as $giver => $receiver) {
@@ -47,7 +55,7 @@ class AsDrawController extends Controller
     {
         $draw = $group->draws()->active()
             ->latest('id')
-            ->with('assignments.giver:id,name,gender,first_revealed_at,shared_gift_idea,bought_gift')
+            ->with('assignments.giver:id,name,gender,first_revealed_at,shared_gift_idea,bought_gift,identity_id')
             ->first();
 
         if ($draw && $group->canRevealCollectively()) {

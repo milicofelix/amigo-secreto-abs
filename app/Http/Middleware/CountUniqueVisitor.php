@@ -16,7 +16,7 @@ class CountUniqueVisitor
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->is('meu-amigo', 'meu-amigo/*', 'reveal/*', 'participant/status/*')) {
+        if ($request->is('meu-amigo', 'meu-amigo/*', 'participante/acesso*', 'reveal/*', 'participant/status/*')) {
             return $next($request);
         }
 

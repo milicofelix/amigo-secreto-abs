@@ -7,16 +7,26 @@
     <h1>Convite de {{ $participant->name }}</h1>
     <p>{{ $group->name }}</p>
 
+    @error('invite')
+        <p class="error" role="alert">{{ $message }}</p>
+    @enderror
+
     @if (session('invite_status'))
         <p class="notice" role="status">{{ session('invite_status') }}</p>
     @endif
 
-    @if ($participant->hasActiveInvite())
+    @if ($participant->identity_id)
+        <p>Conta verificada e participação vinculada. O acesso e a recuperação são gerenciados pelo titular.</p>
+    @elseif ($participant->hasActiveInvite())
         <p>Convite ativo até <time datetime="{{ $participant->invite_expires_at->toIso8601String() }}">{{ $participant->invite_expires_at->format('d/m/Y H:i') }}</time>.</p>
     @elseif ($participant->invite_expires_at)
         <p>Convite vencido.</p>
     @else
         <p>Sem convite ativo.</p>
+    @endif
+
+    @if ($verified && !$participant->identity_id)
+        <p>Este convite abre o ingresso. A pessoa precisa confirmar o contato autorizado para esta participação.</p>
     @endif
 
     @if ($qr)
@@ -34,24 +44,27 @@
     @endif
 
     @if ($participant->hasActiveInvite())
-        <p class="notice">Substituir ou revogar o convite encerra o acesso concedido pelo código anterior.</p>
+        <p class="notice">Substituir ou revogar invalida o convite anterior.</p>
     @endif
 
+    @unless ($participant->identity_id)
     <div class="actions">
         <form method="POST" action="{{ route('participants.invite.store', [$group, $participant], absolute: false) }}"
-              @if($participant->hasActiveInvite()) onsubmit="return confirm('Substituir este convite e encerrar o acesso anterior?')" @endif>
+              @if($participant->hasActiveInvite()) onsubmit="return confirm('Substituir este convite?')" @endif>
             @csrf
             <button>{{ $participant->hasActiveInvite() ? 'Substituir convite' : 'Gerar convite' }}</button>
         </form>
         @if ($participant->pwa_access_hash)
             <form method="POST" action="{{ route('participants.invite.destroy', [$group, $participant], absolute: false) }}"
-                  onsubmit="return confirm('Revogar o acesso deste participante?')">
+                  onsubmit="return confirm('Revogar este convite?')">
                 @csrf
                 @method('DELETE')
                 <button class="danger">Revogar convite</button>
             </form>
         @endif
     </div>
+
+    @endunless
 
     <a href="{{ route('groups.edit', $group, absolute: false) }}">← Voltar ao grupo</a>
 </section>

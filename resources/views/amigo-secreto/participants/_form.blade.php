@@ -32,9 +32,12 @@
 <div class="mb-4">
     <label class="block font-semibold mb-1">E-mail (opcional)</label>
     <input type="email"
-           name="email"
+           name="email" @disabled(isset($participant) && ($participant->identity_id || $participant->invite_identity_hash || $participant->expected_identity_hash))
            value="{{ old('email', $participant->email ?? '') }}"
            class="w-full border rounded p-2">
+    @if (isset($participant) && ($participant->identity_id || $participant->invite_identity_hash || $participant->expected_identity_hash))
+        <p class="mt-1 text-sm text-gray-700">E-mail vinculado a uma conta ou a um convite.</p>
+    @endif
     @error('email')
         <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
     @enderror
@@ -44,7 +47,7 @@
 <div class="mb-4">
     <label class="block font-semibold mb-1">WhatsApp (opcional)</label>
     <input type="text"
-           name="whatsapp"
+           name="whatsapp" @disabled(isset($participant) && ($participant->identity_id || $participant->invite_identity_phone_hash || $participant->expected_identity_phone_hash))
            value="{{ old('whatsapp', $participant->whatsapp ?? '') }}"
            class="w-full border rounded p-2"
            placeholder="(11) 91234-5678">

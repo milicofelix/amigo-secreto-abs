@@ -32,6 +32,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('access-super-admin', fn (User $user): bool => $user->is_organizer && $user->is_super_admin);
         Gate::policy(Group::class, GroupPolicy::class);
 
+        RateLimiter::for('verified-participant-link', fn (Request $request) => Limit::perMinutes(10, 6)->by($request->ip()));
+        RateLimiter::for('verified-participant-whatsapp', fn (Request $request) => Limit::perMinutes(10, 6)->by($request->ip()));
+        RateLimiter::for('verified-participant-code', fn (Request $request) => Limit::perMinute(8)->by($request->ip()));
         RateLimiter::for('participant-code', fn (Request $request) => Limit::perMinute(8)->by($request->ip()));
         RateLimiter::for('participant-recovery', fn (Request $request) => Limit::perMinutes(10, 4)->by($request->ip()));
 

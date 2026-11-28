@@ -2,7 +2,7 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\AmigoSecreto\Participant;
+use App\Services\ParticipantAccess;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -11,15 +11,27 @@ class VerifyPwaParticipant
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $id = $request->session()->get('pwa_participant.id');
-        $hash = $request->session()->get('pwa_participant.hash');
-        $participant = $id ? Participant::find($id) : null;
+        $session = $request->session();
+        if ($session->has('participant_identity')) {
+            $identity = ParticipantAccess::identity($request);
+            if ($identity) {
+                $request->attributes->set('participant.identity', $identity);
+                $member = $session->get('participant_identity.member');
+                if ($member) {
+                    $participant = ParticipantAccess::members($request)->find($member);
+                }
+            } else {
+                $session->forget('participant_identity');
+            }
+        } elseif ($session->has('pwa_participant')) {
+            $participant = ParticipantAccess::members($request)->first();
+            if (!$participant) {
+                $session->forget('pwa_participant');
+            }
+        }
 
-        if ($participant?->hasActiveInvite() && is_string($hash)
-            && hash_equals($participant->pwa_access_hash, $hash)) {
+        if (isset($participant)) {
             $request->attributes->set('pwa.participant', $participant);
-        } else {
-            $request->session()->forget('pwa_participant');
         }
 
         $response = $next($request);

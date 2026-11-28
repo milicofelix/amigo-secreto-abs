@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\AmigoSecreto;
 
 use App\Http\Controllers\Controller;
+use App\Services\ParticipantAccess;
 use Illuminate\Http\Request;
 
 class ParticipantStatusController extends Controller
@@ -23,13 +24,13 @@ class ParticipantStatusController extends Controller
             abort_unless($participant->activeAssignments()->where('draw_id', $data['draw_id'])->exists(), 409);
 
             $field = $data['field'];
-            $participant->newQuery()->withActiveInvite()->whereKey($participant->id)
-                ->where('pwa_access_hash', $participant->pwa_access_hash)
+            $access = ParticipantAccess::members($request)->whereKey($participant->id);
+            (clone $access)
                 ->where($field, false)
                 ->update([$field => true, $field.'_at' => now()]);
-            $participant->refresh();
-            abort_unless($participant->hasActiveInvite() && $participant->pwa_access_hash === $request->session()->get('pwa_participant.hash'), 401);
-            abort_unless($participant->{$field}, 409);
+            $current = $access->first();
+            abort_unless($current, 401);
+            abort_unless($current->{$field}, 409);
         });
 
         return response()->noContent();

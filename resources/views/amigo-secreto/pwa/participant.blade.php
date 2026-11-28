@@ -3,7 +3,7 @@
 @section('title', 'Meu Amigo Secreto')
 
 @push('head')
-    <script src="{{ asset('pwa-participant.js') }}?v=6" defer></script>
+    <script src="{{ asset('pwa-participant.js') }}?v=7" defer></script>
 @endpush
 
 @section('content')
@@ -12,7 +12,10 @@
 
     @php($showEntry = !$participant || $errors->hasAny(['code', 'email']) || session('invite_error') || session('recovery_status'))
     <div id="participant-entry" @if (!$showEntry) hidden @endif>
-        <p>Use o convite privado que você recebeu do organizador.</p>
+        <div class="actions">
+            <a class="button" href="{{ route('participant.identity', absolute: false) }}">Entrar com contato verificado</a>
+        </div>
+        <p>Use o código abaixo se o seu grupo ainda usa convites antigos.</p>
         @if (session('invite_error'))
             <p class="error" role="alert">{{ session('invite_error') }}</p>
         @endif
@@ -46,7 +49,7 @@
         <div id="participant-session" @if ($showEntry) hidden @endif>
         <div id="pwa-participant" data-participant="{{ $participant->id }}" data-csrf="{{ csrf_token() }}"
              data-draw-id="{{ $assignment?->draw_id }}"
-             data-invite-scope="{{ $participant->inviteScope() }}"
+             data-invite-scope="{{ $participant->inviteScope(request()->attributes->get('participant.identity')?->session_version) }}"
              data-status-url="{{ route('participant.status.update', absolute: false) }}"
              data-push-url="{{ route('pwa.push.subscribe', absolute: false) }}"
              data-push-key="{{ \App\Jobs\SendDrawWebPush::enabled() ? config('services.web_push.public_key') : '' }}">
@@ -79,7 +82,7 @@
                     <p class="notice" role="status">{{ session('notification_status') }}</p>
                 @endif
                 <div class="actions">
-                    @if ($participant->email)
+                    @if (request()->attributes->get('participant.identity')?->email || (!$participant->identity_id && $participant->email))
                         <form method="POST" action="{{ route('pwa.participant.email', absolute: false) }}">
                             @csrf
                             @method('PATCH')

@@ -47,5 +47,8 @@ return [
         'waba_id' => env('WHATSAPP_WABA_ID'),
         'api_url' => env('WHATSAPP_API_URL', 'https://graph.facebook.com/v20.0'),
         'template_name' => env('WHATSAPP_TEMPLATE_NAME', 'as2025'),
+        'auth_api_url' => env('WHATSAPP_AUTH_API_URL', 'https://graph.facebook.com/v27.0'),
+        'auth_template' => env('WHATSAPP_AUTH_TEMPLATE'),
+        'auth_language' => env('WHATSAPP_AUTH_LANGUAGE', 'pt_BR'),
     ],
 ];

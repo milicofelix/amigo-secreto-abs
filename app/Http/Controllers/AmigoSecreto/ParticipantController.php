@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\AmigoSecreto\Group;
 use App\Models\AmigoSecreto\Participant;
+use App\Services\VerifiedParticipantIdentity;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class ParticipantController extends Controller
 {
@@ -51,11 +53,19 @@ class ParticipantController extends Controller
         $validated = $this->validateParticipant($request);
 
         $group->modifyRoster(function (Group $locked) use ($request, $validated, $participant) {
+            $member = $locked->participants()->findOrFail($participant->id);
+            foreach (['email' => $member->invite_identity_hash || $member->expected_identity_hash,
+                      'whatsapp' => $member->invite_identity_phone_hash || $member->expected_identity_phone_hash] as $field => $lockedContact) {
+                if (($member->identity_id || $lockedContact) && array_key_exists($field, $validated) && $validated[$field] !== $member->{$field}) {
+                    throw ValidationException::withMessages([$field => 'O contato está vinculado a uma conta ou convite. Para corrigir um convite novo, revogue-o primeiro.']);
+                }
+            }
+
             if ($request->hasFile('photo')) {
                 $validated['photo'] = $request->file('photo')->store('participants', 'local');
             }
 
-            $locked->participants()->findOrFail($participant->id)->update($validated);
+            $member->update($validated);
         });
 
         return redirect()->route('groups.edit', $group)->with('success', 'Participante atualizado!');
@@ -76,9 +86,16 @@ class ParticipantController extends Controller
         ]);
     }
 
-    public function destroy(Group $group, Participant $participant)
+    public function destroy(Group $group, Participant $participant, VerifiedParticipantIdentity $identities)
     {
-        $group->modifyRoster(fn (Group $locked) => $locked->participants()->findOrFail($participant->id)->delete());
+        $group->modifyRoster(function (Group $locked) use ($participant, $identities) {
+            $member = $locked->participants()->findOrFail($participant->id);
+            if ($member->identity_id) {
+                $identities->record('membership_removed', $member->identity_id, $locked->id);
+                $locked->joinRequests()->where('identity_id', $member->identity_id)->delete();
+            }
+            $member->delete();
+        });
         return redirect()->route('groups.edit', $group)->with('success', 'Participante removido!');
     }
 
