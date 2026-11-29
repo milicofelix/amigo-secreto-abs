@@ -2,6 +2,12 @@
 
 <x-amigo-secreto-form-assets />
 
+@unless ($hasCompletedDraw)
+    @push('head')
+        <script src="{{ asset('draw-progress.js') }}?v=1" defer></script>
+    @endpush
+@endunless
+
 @section('content')
 <div class="as-form-page">
     <header class="as-page-heading">
@@ -289,14 +295,13 @@
                 @csrf
                 <button type="submit" class="as-button as-button-secondary">Verificar viabilidade</button>
             </form>
-            <form action="{{ route('draw.store', $group) }}"
-                  method="POST"
-                  onsubmit="return confirm('Deseja realmente sortear?')">
+            <form id="draw-submit" action="{{ route('draw.store', $group, absolute: false) }}" method="POST">
                 @csrf
                 <button type="submit" class="bg-blue-600 text-white px-6 py-3 rounded text-lg w-full md:w-auto">
                     Sortear Amigo Secreto
                 </button>
             </form>
+            @include('amigo-secreto.draws.confirm')
         @endif
         @if ($activeDraw && !$activeDraw->canRevealCollectively())
             <details class="mt-5 border-t pt-4 text-left">

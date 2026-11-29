@@ -92,14 +92,16 @@ class AmigoSecretoFlowTest extends TestCase
         $this->post(route('draw.store', $group))
             ->assertSessionHas('error')
             ->assertSessionMissing('completed_draw_group_id');
+        $this->postJson(route('draw.store', $group))->assertUnprocessable()->assertJsonValidationErrors('draw');
 
         $group->participants()->forceCreate(['name' => 'João', 'participation_status' => 'confirmed']);
         $resultUrl = route('draw.show', $group);
         $editUrl = route('groups.edit', $group);
 
-        $this->get($editUrl)->assertOk()->assertSee('Sortear Amigo Secreto');
+        $this->get($editUrl)->assertOk()->assertSee('Sortear Amigo Secreto')->assertSee('Confirmar e sortear');
 
-        $this->post(route('draw.store', $group))->assertRedirect($resultUrl);
+        $this->postJson(route('draw.store', $group))->assertOk()
+            ->assertJsonPath('result_url', route('draw.show', $group, absolute: false));
         $this->assertDatabaseCount('assignments', 2);
 
         $this->get($resultUrl)->assertOk()->assertSee('Sorteio realizado!');

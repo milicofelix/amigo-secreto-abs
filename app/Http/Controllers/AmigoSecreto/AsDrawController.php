@@ -62,7 +62,16 @@ class AsDrawController extends Controller
                 return $draw;
             });
         } catch (ValidationException $exception) {
+            if ($request->expectsJson()) {
+                throw $exception;
+            }
             return redirect()->route('groups.edit', $group)->with('error', $exception->validator->errors()->first());
+        }
+
+        if ($request->expectsJson()) {
+            $request->session()->flash('completed_draw_group_id', $group->id);
+
+            return response()->json(['result_url' => route('draw.show', $group, absolute: false)]);
         }
 
         return redirect()
@@ -85,6 +94,9 @@ class AsDrawController extends Controller
             ->first();
 
         if ($draw?->canRevealCollectively()) {
+            if (session('completed_draw_group_id') === $group->id) {
+                session()->keep('completed_draw_group_id');
+            }
             return redirect()->route('dashboard.revealed-friends', $group);
         }
 
