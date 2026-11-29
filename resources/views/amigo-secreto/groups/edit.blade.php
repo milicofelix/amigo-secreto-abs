@@ -117,11 +117,15 @@
     </section>
 
     @if ($group->participant_identity_required_at)
-        <section class="as-panel">
+        <section id="ingresso-no-grupo" class="as-panel">
             <h2 class="text-xl font-semibold">Ingresso no grupo</h2>
             <p>Os participantes confirmam o próprio contato antes do sorteio.</p>
+            @if (session('join_status'))
+                <p class="mt-2 text-green-700" role="status">{{ session('join_status') }}</p>
+            @endif
             @if ($joinRequests !== null)
                 @if ($group->join_invite_expires_at?->isFuture())
+                    <p class="my-2 text-sm text-gray-700">Link reutilizável até <time datetime="{{ $group->join_invite_expires_at->toIso8601String() }}">{{ $group->join_invite_expires_at->format('d/m/Y H:i') }}</time>. Cada pessoa deve usar o próprio e-mail.</p>
                     <label for="group-invite">Link para solicitar ingresso</label>
                     <input id="group-invite" class="block w-full border rounded p-2" readonly
                            value="{{ route('participant.identity').'#ingresso='.$group->join_invite_code }}">
@@ -130,6 +134,9 @@
                         <button class="text-red-700 underline">Revogar link geral</button>
                     </form>
                 @else
+                    @if ($group->join_invite_expires_at)
+                        <p class="my-2 text-sm text-red-700" role="status">O link geral expirou. Gere outro para receber novas solicitações.</p>
+                    @endif
                     <form class="mt-2" method="POST" action="{{ route('groups.join.store', $group, absolute: false) }}">
                         @csrf
                         <button class="rounded border border-indigo-600 px-3 py-2">Gerar link geral</button>
@@ -144,6 +151,8 @@
                         <button class="rounded bg-green-700 px-3 py-2 text-white">Aprovar ingresso</button>
                     </form>
                 @endforeach
+            @else
+                <p class="mt-2 text-sm text-gray-700">As solicitações pelo link geral foram encerradas após o primeiro sorteio.</p>
             @endif
         </section>
     @endif

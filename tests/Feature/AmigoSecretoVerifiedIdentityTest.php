@@ -113,8 +113,11 @@ class AmigoSecretoVerifiedIdentityTest extends TestCase
         Queue::fake();
         $this->post(route('participant.identity.link'), ['email' => 'pessoa@example.test', 'invite' => $invite])->assertRedirect();
         Queue::assertPushed(SendParticipantIdentityLink::class);
-        $confirmation = ['token' => $this->token('pessoa@example.test', $invite), 'whatsapp' => '(11) 98899-8877'];
+        $confirmation = ['token' => $this->token('pessoa@example.test', $invite), 'whatsapp' => '(11) 98899-8877',
+            'confirmation_email' => 'pessoa@example.test'];
         $verify = route('participant.identity.verify');
+        $this->post($verify, ['name' => 'Pessoa de teste', 'confirmation_email' => 'outro@example.test'] + $confirmation)
+            ->assertSessionHasErrors('confirmation_email');
         $this->post($verify, $confirmation + ['name' => 'pessoa@example.test'])
             ->assertRedirect(route('participant.identity').'#validar='.$confirmation['token'].'&modo=grupo')
             ->assertSessionHasErrors('name');
@@ -135,6 +138,13 @@ class AmigoSecretoVerifiedIdentityTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertSame('(11) 98765-4321', $member->fresh()->whatsapp);
         $this->post(route('participant.identity.select'), ['participant_id' => $member->id])->assertRedirect(route('pwa.participant'));
+
+        $existing = ['token' => $this->token('pessoa@example.test', $invite), 'confirmation_email' => 'pessoa@example.test'];
+        $this->post($verify, ['name' => 'Outra pessoa'] + $existing)->assertSessionHasErrors('name');
+        $this->assertSame('Pessoa de teste', $member->fresh()->name);
+        $this->post($verify, ['name' => 'Pessoa de teste'] + $existing)->assertRedirect(route('pwa.participant'))
+            ->assertSessionHas('identity_status', 'Este contato já está cadastrado no grupo. Você entrou na participação existente.');
+        $this->assertDatabaseCount('participants', 1);
 
         $newEmail = 'novo@example.test';
         $service = app(VerifiedParticipantIdentity::class);

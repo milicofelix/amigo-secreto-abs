@@ -32,7 +32,14 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('access-super-admin', fn (User $user): bool => $user->is_organizer && $user->is_super_admin);
         Gate::policy(Group::class, GroupPolicy::class);
 
-        RateLimiter::for('verified-participant-link', fn (Request $request) => Limit::perMinutes(10, 6)->by($request->ip()));
+        RateLimiter::for('verified-participant-link', fn (Request $request) => Limit::perMinutes(10, 6)->by($request->ip())
+            ->response(function (Request $request, array $headers) {
+                $message = 'Muitas solicitações de e-mail nesta conexão. Aguarde alguns minutos e abra o convite novamente.';
+
+                return $request->expectsJson()
+                    ? response()->json(['message' => $message], 429, $headers)
+                    : redirect()->route('participant.identity')->withErrors(['email' => $message])->withHeaders($headers);
+            }));
         RateLimiter::for('verified-participant-whatsapp', fn (Request $request) => Limit::perMinutes(10, 6)->by($request->ip()));
         RateLimiter::for('verified-participant-code', fn (Request $request) => Limit::perMinute(8)->by($request->ip()));
         RateLimiter::for('participant-code', fn (Request $request) => Limit::perMinute(8)->by($request->ip()));

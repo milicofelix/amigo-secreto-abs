@@ -38,16 +38,16 @@ class VerifiedParticipantIdentity
         return route('participant.identity').'#validar='.$token.$mode;
     }
 
-    public function redeem(string $token, ?ParticipantIdentity $sessionIdentity, ?string $name, ?string $whatsapp = null): array
+    public function redeem(string $token, ?ParticipantIdentity $sessionIdentity, ?string $name, ?string $whatsapp = null, ?string $confirmationEmail = null): array
     {
-        return DB::transaction(function () use ($token, $sessionIdentity, $name, $whatsapp) {
+        return DB::transaction(function () use ($token, $sessionIdentity, $name, $whatsapp, $confirmationEmail) {
             $link = ParticipantIdentityLink::where('token_hash', hash('sha256', $token))
                 ->whereNull('otp_hash')->where('expires_at', '>', now())->lockForUpdate()->first();
             if (!$link) {
                 $this->reject('O link expirou ou já foi usado. Solicite outro.');
             }
 
-            return $this->complete($link, $sessionIdentity, $name, $whatsapp);
+            return $this->complete($link, $sessionIdentity, $name, $whatsapp, $confirmationEmail);
         }, 3);
     }
 
@@ -115,7 +115,7 @@ class VerifiedParticipantIdentity
             ->whereNull('identity_id')->withActiveInvite()->exists() ? false : null;
     }
 
-    private function complete(ParticipantIdentityLink $link, ?ParticipantIdentity $sessionIdentity, ?string $name, ?string $whatsapp = null): array
+    private function complete(ParticipantIdentityLink $link, ?ParticipantIdentity $sessionIdentity, ?string $name, ?string $whatsapp = null, ?string $confirmationEmail = null): array
     {
         $byPhone = $link->phone !== null;
         $contact = $byPhone ? $link->phone : $link->email;
@@ -152,13 +152,15 @@ class VerifiedParticipantIdentity
             }
         }
 
-        $participantId = $link->invite_hash ? $this->join($identity, $link->invite_hash, $name, $byPhone, $whatsapp) : null;
+        [$participantId, $outcome] = $link->invite_hash
+            ? $this->join($identity, $link->invite_hash, $name, $byPhone, $whatsapp, $confirmationEmail)
+            : [null, null];
         $link->delete();
 
-        return [$identity, $participantId, (bool) $link->invite_hash];
+        return [$identity, $participantId, $outcome];
     }
 
-    private function join(ParticipantIdentity $identity, string $inviteHash, ?string $name, bool $byPhone, ?string $whatsapp): ?int
+    private function join(ParticipantIdentity $identity, string $inviteHash, ?string $name, bool $byPhone, ?string $whatsapp, ?string $confirmationEmail): array
     {
         $individual = Participant::where('pwa_access_hash', $inviteHash)->first();
         if ($individual) {
@@ -183,7 +185,7 @@ class VerifiedParticipantIdentity
                 ])->save();
                 $this->record('membership_verified', $identity->id, $group->id, $member->id);
 
-                return $member->id;
+                return [$member->id, 'joined'];
             });
         }
 
@@ -192,14 +194,22 @@ class VerifiedParticipantIdentity
             $this->reject('O convite expirou ou foi revogado.');
         }
 
-        return $group->withDrawLock(function (Group $locked) use ($identity, $inviteHash, $name, $whatsapp) {
+        return $group->withDrawLock(function (Group $locked) use ($identity, $inviteHash, $name, $byPhone, $whatsapp, $confirmationEmail) {
             if (!$locked->participant_identity_required_at || $locked->join_invite_hash !== $inviteHash
                 || !$locked->join_invite_expires_at?->isFuture()) {
                 $this->reject('O convite expirou ou foi revogado.');
             }
+            if (!$byPhone && (!$confirmationEmail || !hash_equals($identity->email_hash, Participant::emailLookupHash($confirmationEmail)))) {
+                throw ValidationException::withMessages(['confirmation_email' => 'O e-mail informado é diferente do destinatário deste link. Confira o endereço ou abra o link recebido pelo e-mail correto.']);
+            }
+
             $member = $locked->participants()->where('identity_id', $identity->id)->first();
             if ($member) {
-                return $member->id;
+                if ($name && Str::lower(Str::squish($name)) !== Str::lower(Str::squish($member->name))) {
+                    throw ValidationException::withMessages(['name' => 'Este e-mail já está vinculado a um cadastro com outro nome neste grupo. Para outra pessoa, peça um link pelo e-mail dela. Se o cadastro for seu, peça ao organizador para corrigir o nome.']);
+                }
+
+                return [$member->id, 'existing'];
             }
             if ($locked->draws()->where('status', 'completed')->exists()) {
                 $this->reject('Solicitações estão disponíveis antes do primeiro sorteio do grupo.');
@@ -215,11 +225,13 @@ class VerifiedParticipantIdentity
             }
 
             $request = $locked->joinRequests()->firstOrNew(['identity_id' => $identity->id]);
-            if (!$request->exists || $request->status === 'pending') {
-                $request->fill(['name' => $name, 'whatsapp' => $phone ? '+'.$phone : null])->save();
+            $exists = $request->exists;
+            if ($exists && $request->status !== 'pending') {
+                $this->reject('Esta solicitação já foi processada. Fale com o organizador para conferir o cadastro.');
             }
+            $request->fill(['name' => $name, 'whatsapp' => $phone ? '+'.$phone : null])->save();
 
-            return null;
+            return [null, $exists ? 'updated' : 'submitted'];
         });
     }
 

@@ -5,7 +5,7 @@
 <x-amigo-secreto-form-assets />
 
 @push('head')
-    <script src="{{ asset('participant-identity.js') }}?v=4" defer></script>
+    <script src="{{ asset('participant-identity.js') }}?v=5" defer></script>
 @endpush
 
 @section('content')
@@ -23,6 +23,9 @@
         <input name="token" type="hidden">
         <p id="identity-confirmation-instructions">Confirme para acessar sua conta.</p>
         <div id="identity-join-fields" hidden>
+            <label for="identity-confirmation-email">E-mail que recebeu este link</label>
+            <input id="identity-confirmation-email" name="confirmation_email" type="email" autocomplete="off" maxlength="255"
+                   value="{{ old('confirmation_email') }}" disabled>
             <label for="identity-name">Nome completo</label>
             <input id="identity-name" name="name" type="text" autocomplete="section-ingresso name" maxlength="255"
                    value="{{ old('name') }}" disabled>
@@ -83,8 +86,12 @@
     @endif
 
     @if ($identity)
+        <div id="identity-account">
         <section class="section">
             <h2>Meus grupos</h2>
+            @if ($identity->email)
+                <p>Conta em uso <strong>{{ $identity->email }}</strong></p>
+            @endif
             @forelse ($members as $member)
                 <form class="actions" method="POST" action="{{ route('participant.identity.select', absolute: false) }}">
                     @csrf
@@ -125,6 +132,7 @@
             @csrf
             <button class="secondary">Sair</button>
         </form>
+        </div>
     @endif
 </section>
 @endsection

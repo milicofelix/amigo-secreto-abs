@@ -5,10 +5,12 @@ namespace App\Http\Controllers\AmigoSecreto;
 use App\Http\Controllers\Controller;
 use App\Jobs\SendParticipantIdentityLink;
 use App\Jobs\SendParticipantWhatsAppCode;
+use App\Models\AmigoSecreto\Group;
 use App\Models\AmigoSecreto\Participant;
 use App\Models\AmigoSecreto\ParticipantJoinRequest;
 use App\Models\AmigoSecreto\ParticipantIdentityLink;
 use App\Services\ParticipantAccess;
+use App\Services\ParticipantInvitation;
 use App\Services\ParticipantPhone;
 use App\Services\ParticipantWhatsApp;
 use App\Services\VerifiedParticipantIdentity;
@@ -34,13 +36,22 @@ class ParticipantIdentityController extends Controller
         return view('amigo-secreto.pwa.identity', compact('identity', 'members', 'pending', 'whatsAppEnabled', 'whatsAppPending'));
     }
 
-    public function requestLink(Request $request)
+    public function requestLink(Request $request, ParticipantInvitation $invitations)
     {
         $data = $request->validate([
             'email' => ['required', 'email:rfc', 'max:255'],
             'invite' => ['nullable', 'string', 'regex:/\A[A-Za-z0-9]{24}\z/'],
         ]);
-        return $this->sendLink($data['email'], $data['invite'] ?? null);
+        $invite = $data['invite'] ?? null;
+        $group = $invite ? Group::where('join_invite_hash', hash('sha256', $invite))->first() : null;
+        if ($group && $group->draws()->where('status', 'completed')->exists()) {
+            throw ValidationException::withMessages(['invite' => 'Este grupo já realizou o primeiro sorteio. As solicitações de ingresso estão encerradas.']);
+        }
+        if ($invite && !$invitations->isActiveIngressCode($invite)) {
+            throw ValidationException::withMessages(['invite' => 'O convite é inválido, expirou ou foi revogado. Peça um link válido ao organizador.']);
+        }
+
+        return $this->sendLink($data['email'], $invite, general: $group !== null);
     }
 
     public function verify(Request $request, VerifiedParticipantIdentity $identities)
@@ -50,18 +61,20 @@ class ParticipantIdentityController extends Controller
             $data = $request->validate([
                 'name' => ['nullable', 'string', 'max:255'],
                 'whatsapp' => ['nullable', 'string', 'max:32'],
+                'confirmation_email' => ['nullable', 'email:rfc', 'max:255'],
             ]);
             $result = $identities->redeem(
-                $token, $request->attributes->get('participant.identity'), $data['name'] ?? null, $data['whatsapp'] ?? null
+                $token, $request->attributes->get('participant.identity'), $data['name'] ?? null,
+                $data['whatsapp'] ?? null, $data['confirmation_email'] ?? null
             );
         } catch (ValidationException $exception) {
-            if ($request->expectsJson() || !$exception->validator->errors()->hasAny(['name', 'whatsapp'])) {
+            if ($request->expectsJson() || !$exception->validator->errors()->hasAny(['name', 'whatsapp', 'confirmation_email'])) {
                 throw $exception;
             }
 
             return redirect()->to(route('participant.identity').'#validar='.$token.'&modo=grupo')
                 ->withErrors($exception->validator)
-                ->withInput(array_filter($request->only(['name', 'whatsapp']), 'is_string'));
+                ->withInput(array_filter($request->only(['name', 'whatsapp', 'confirmation_email']), 'is_string'));
         }
 
         return $this->complete($request, $result);
@@ -105,16 +118,22 @@ class ParticipantIdentityController extends Controller
 
     private function complete(Request $request, array $result)
     {
-        [$identity, $member, $joining] = $result;
+        [$identity, $member, $outcome] = $result;
         $request->session()->forget('participant_whatsapp');
         ParticipantAccess::authenticate($request, $identity, $member ?? $identity->participants()->orderBy('id')->value('id'));
 
-        if ($joining && !$member) {
-            return redirect()->route('participant.identity')->with('identity_status', 'Solicitação enviada ao organizador.');
+        if (in_array($outcome, ['submitted', 'updated'], true)) {
+            return redirect()->route('participant.identity')->with('identity_status', $outcome === 'updated'
+                ? 'Solicitação atualizada. Aguarde a aprovação do organizador.'
+                : 'Solicitação enviada ao organizador. Acompanhe o status em Meus grupos.');
         }
 
         return redirect()->route($request->session()->has('participant_identity.member') ? 'pwa.participant' : 'participant.identity')
-            ->with('identity_status', $joining ? 'Acesso ao grupo confirmado.' : 'Acesso confirmado.');
+            ->with('identity_status', match ($outcome) {
+                'existing' => 'Este contato já está cadastrado no grupo. Você entrou na participação existente.',
+                'joined' => 'Acesso ao grupo confirmado.',
+                default => 'Acesso confirmado.',
+            });
     }
 
     private function sendPhoneCode(Request $request, string $number, ?string $invite, ?int $identityId = null, ?int $version = null)
@@ -164,7 +183,7 @@ class ParticipantIdentityController extends Controller
         return $this->sendLink($data['new_email'], null, $identity->id, $identity->session_version);
     }
 
-    private function sendLink(string $email, ?string $invite, ?int $identityId = null, ?int $version = null)
+    private function sendLink(string $email, ?string $invite, ?int $identityId = null, ?int $version = null, bool $general = false)
     {
         $url = route('participant.identity').($invite ? '#ingresso='.$invite : '');
         $response = redirect()->to($url);
@@ -177,19 +196,27 @@ class ParticipantIdentityController extends Controller
         }
 
         $inviteHash = $invite ? hash('sha256', $invite) : null;
-        RateLimiter::attempt('verified-participant-email:'.Participant::emailLookupHash($email), 4, function () use ($email, $inviteHash, $identityId, $version) {
+        $result = RateLimiter::attempt('verified-participant-email:'.Participant::emailLookupHash($email), 4, function () use ($email, $inviteHash, $identityId, $version) {
             try {
                 SendParticipantIdentityLink::dispatch($email, $inviteHash, $identityId, $version);
             } catch (\Throwable) {
                 Log::warning('Falha ao iniciar o envio do link de identidade do participante.');
+
+                return 'failed';
             }
         }, 900);
+        if ($result === false) {
+            return $response->withErrors(['email' => 'O limite de solicitações foi atingido. Aguarde até 15 minutos antes de tentar novamente.']);
+        }
+        if ($result === 'failed' && $general) {
+            return $response->withErrors(['email' => 'Não foi possível solicitar o e-mail de confirmação. Tente novamente em instantes.']);
+        }
 
         $status = $invite
             ? 'Confira sua caixa de entrada e o spam. Se o e-mail corresponder ao convite, você receberá um link para confirmar o ingresso. Esta etapa precisa ser concluída antes de entrar no grupo.'
             : 'Se o endereço for elegível, você receberá um link para confirmar o acesso.';
         if (app()->isLocal() && SendParticipantIdentityLink::mailTransport() === 'log') {
-            $status = 'Neste ambiente local, os links de confirmação são gravados no log do Laravel. Abra o link de teste no log para concluir a confirmação.';
+            $status = 'Neste ambiente local, procure a mensagem mais recente destinada ao e-mail informado em storage/logs/laravel.log. Use o link dessa mensagem em até 15 minutos.';
         }
 
         return $response->with('identity_status', $status);

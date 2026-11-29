@@ -24,7 +24,7 @@ class GroupJoinController extends Controller
             ])->save();
         });
 
-        return redirect()->route('groups.edit', $group);
+        return $this->backToJoin($group, 'Link geral gerado. Você pode compartilhá-lo com os participantes.');
     }
 
     public function destroy(Group $group)
@@ -33,16 +33,16 @@ class GroupJoinController extends Controller
             'join_invite_code' => null, 'join_invite_hash' => null, 'join_invite_expires_at' => null,
         ])->save());
 
-        return redirect()->route('groups.edit', $group);
+        return $this->backToJoin($group, 'Link geral revogado. Solicitações já registradas continuam disponíveis.');
     }
 
     public function approve(Group $group, ParticipantJoinRequest $joinRequest, VerifiedParticipantIdentity $identities)
     {
-        $group->modifyRoster(function (Group $locked) use ($joinRequest, $identities) {
+        $status = $group->modifyRoster(function (Group $locked) use ($joinRequest, $identities) {
             abort_unless($locked->participant_identity_required_at && !$locked->draws()->where('status', 'completed')->exists(), 403);
             $request = $locked->joinRequests()->lockForUpdate()->findOrFail($joinRequest->id);
             if ($request->status !== 'pending') {
-                return;
+                return 'Esta solicitação já foi processada.';
             }
             if (!ParticipantJoinRequest::isValidName($request->name)) {
                 throw ValidationException::withMessages(['roster' => 'Peça ao participante para abrir o link geral novamente e informar o nome completo.']);
@@ -68,8 +68,15 @@ class GroupJoinController extends Controller
                 $identities->record('membership_verified', $identity->id, $locked->id, $member->id);
             }
             $request->update(['status' => 'approved', 'whatsapp' => null]);
+
+            return 'Ingresso aprovado para '.$member->name.'.';
         });
 
-        return redirect()->route('groups.edit', $group)->with('success', 'Participação aprovada.');
+        return $this->backToJoin($group, $status);
+    }
+
+    private function backToJoin(Group $group, string $status)
+    {
+        return redirect()->to(route('groups.edit', $group).'#ingresso-no-grupo')->with('join_status', $status);
     }
 }
