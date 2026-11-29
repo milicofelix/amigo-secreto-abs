@@ -5,6 +5,8 @@ RUN apk add --no-cache \
         libjpeg-turbo-dev \
         libpng-dev \
         libzip-dev \
+        nodejs \
+        npm \
         oniguruma-dev \
         unzip \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \

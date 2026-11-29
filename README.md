@@ -8,7 +8,7 @@ Aplicação Laravel com as rotas organizadas por funcionalidade:
 
 ## Ambiente Docker
 
-O projeto sobe somente PHP-FPM e Nginx. O MySQL continua no container externo
+O projeto sobe PHP-FPM com Node.js e npm no serviço `app`, além do Nginx. O MySQL continua no container externo
 `infra-mysql-1`, acessível pela rede Docker externa `shared_net`.
 
 ```bash
@@ -21,6 +21,15 @@ docker compose exec app php artisan storage:link
 A aplicação fica disponível em <http://localhost:8085>.
 O document root do Nginx e a saída do Vite usam `public_html/`. O disco Laravel
 `public` continua gravando em `storage/app/public`, servido pela URL `/storage`.
+
+Depois de recriar o serviço `app`, instale as dependências JavaScript na primeira
+execução ou quando o `package-lock.json` mudar. O Docker mantém `node_modules` em
+um volume próprio e grava o build em `public_html/build/` na pasta do projeto.
+
+```bash
+docker compose exec -T app npm ci
+docker compose exec -T app npm run build
+```
 
 Se o ambiente ainda não tiver a rede compartilhada, crie-a antes de subir os
 serviços com `docker network create shared_net`. As credenciais de exemplo em
