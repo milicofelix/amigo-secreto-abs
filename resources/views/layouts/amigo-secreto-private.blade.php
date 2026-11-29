@@ -12,9 +12,9 @@
     <link rel="stylesheet" href="{{ asset('css/amigo-secreto-private.css') }}?v=2">
     @stack('head')
 </head>
-<body>
+<body class="@yield('private-body-class')">
     <header>
-        <a href="{{ route('home', absolute: false) }}">Amigo Secreto ABS</a>
+        <a href="{{ route('home', absolute: false) }}" class="private-brand">@yield('private-brand-icon') Amigo Secreto ABS</a>
         @if (request()->attributes->has('pwa.participant') || request()->attributes->has('participant.identity'))
             <nav aria-label="Navegação do participante"><x-amigo-secreto-participant-nav /></nav>
         @elseif (request()->routeIs('pwa.participant') && !request()->user())
