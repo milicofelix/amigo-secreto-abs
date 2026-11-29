@@ -59,6 +59,11 @@ class AsDraw extends Model
         return $this->hasMany(DrawEvent::class, 'draw_id');
     }
 
+    public function notifications()
+    {
+        return $this->hasMany(DrawNotification::class, 'draw_id');
+    }
+
     // 🔹 Pertence a um grupo
     public function group()
     {

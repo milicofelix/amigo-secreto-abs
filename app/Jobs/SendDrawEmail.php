@@ -3,8 +3,9 @@
 namespace App\Jobs;
 
 use App\Mail\SecretFriendNotification;
-use App\Models\AmigoSecreto\AsDraw;
+use App\Models\AmigoSecreto\DrawNotification;
 use App\Models\AmigoSecreto\Participant;
+use App\Services\DrawNotificationDelivery;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -18,7 +19,7 @@ class SendDrawEmail implements ShouldBeUnique, ShouldQueue
 
     public array $backoff = [30, 120];
 
-    public int $uniqueFor = 3600;
+    public int $uniqueFor = 180;
 
     public function __construct(public int $drawId)
     {
@@ -30,40 +31,20 @@ class SendDrawEmail implements ShouldBeUnique, ShouldQueue
         return (string) $this->drawId;
     }
 
-    public function handle(): void
+    public function handle(DrawNotificationDelivery $delivery): void
     {
-        $draw = AsDraw::active()->find($this->drawId);
-        if (!$draw) {
-            return;
-        }
-
-        $recipients = Participant::whereIn('id', $draw->assignments()->select('giver_id'))
-            ->where('group_id', $draw->group_id)->where('draw_email_enabled', true)->where(fn ($query) => $query->whereNotNull('identity_id')->orWhereNotNull('email'))
-            ->with('identity:id,email');
-        $retry = false;
-        foreach ($recipients->lazyById() as $participant) {
-            if (!AsDraw::active()->whereKey($draw->id)->exists()) {
-                return;
-            }
-
+        $delivery->process($this->drawId, DrawNotification::EMAIL, function (DrawNotification $notice, Participant $participant) {
             $email = $participant->identity_id ? $participant->identity?->email : $participant->email;
-            if (!filter_var($email, FILTER_VALIDATE_EMAIL)
-                || $draw->events()->where('type', 'email_sent')->where('details->participant_id', $participant->id)->exists()) {
-                continue;
+            if (!$participant->draw_email_enabled || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                return DrawNotification::DISCARDED;
+            }
+            if (!SendParticipantIdentityLink::mailIsAvailable()) {
+                return DrawNotification::FAILED;
             }
 
-            $type = 'email_sent';
-            try {
-                Mail::to($email)->send(new SecretFriendNotification);
-            } catch (\Throwable) {
-                $type = 'email_failed';
-                $retry = true;
-            }
-            $draw->events()->create(['type' => $type, 'details' => ['participant_id' => $participant->id]]);
-        }
+            Mail::to($email)->send(new SecretFriendNotification);
 
-        if ($retry) {
-            throw new \RuntimeException('Falha ao processar um ou mais avisos por e-mail.');
-        }
+            return DrawNotification::ACCEPTED;
+        });
     }
 }

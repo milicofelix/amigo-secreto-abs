@@ -5,6 +5,7 @@ namespace App\Http\Controllers\AmigoSecreto;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SaveSecretSantaGroup;
 use App\Models\AmigoSecreto\DrawEvent;
+use App\Models\AmigoSecreto\DrawNotification;
 use App\Models\AmigoSecreto\Group;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -71,6 +72,9 @@ class GroupController extends Controller
         $eligibleCount = $group->eligibleParticipants()->count();
         $drawHistory = $group->draws()->where('status', 'completed')->withCount('pairSnapshots')
             ->latest('id')->simplePaginate(8, pageName: 'sorteios');
+        $notificationCounts = DrawNotification::whereIn('draw_id', $drawHistory->getCollection()->modelKeys())
+            ->selectRaw('draw_id, channel, status, count(*) as total')->groupBy('draw_id', 'channel', 'status')->get()
+            ->groupBy('draw_id');
         $history = DrawEvent::whereIn('draw_id', $group->draws()->select('id'))->with('actor:id,name')
             ->latest('created_at')->latest('id')->simplePaginate(10, pageName: 'historico');
 
@@ -78,7 +82,7 @@ class GroupController extends Controller
             ? $group->joinRequests()->where('status', 'pending')->with('identity:id,email,phone')->get()
             : null;
 
-        return view('amigo-secreto.groups.edit', compact('group', 'activeDraw', 'hasCompletedDraw', 'eligibleCount', 'history', 'drawHistory', 'joinRequests'));
+        return view('amigo-secreto.groups.edit', compact('group', 'activeDraw', 'hasCompletedDraw', 'eligibleCount', 'history', 'drawHistory', 'joinRequests', 'notificationCounts'));
     }
 
     /**

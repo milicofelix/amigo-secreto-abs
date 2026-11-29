@@ -3,14 +3,13 @@
 namespace App\Http\Controllers\AmigoSecreto;
 
 use App\Http\Controllers\Controller;
-use App\Jobs\SendDrawEmail;
-use App\Jobs\SendDrawWebPush;
 use App\Models\AmigoSecreto\AsDraw;
+use App\Models\AmigoSecreto\DrawNotification;
 use App\Models\AmigoSecreto\Group;
 use App\Services\DrawMatcher;
+use App\Services\DrawNotificationDelivery;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class AsDrawController extends Controller
@@ -33,10 +32,10 @@ class AsDrawController extends Controller
             ->with('draw_check_status', "As restrições permitem sortear {$count} participantes confirmados no momento da verificação.");
     }
 
-    public function store(Request $request, Group $group, DrawMatcher $matcher)
+    public function store(Request $request, Group $group, DrawMatcher $matcher, DrawNotificationDelivery $delivery)
     {
         try {
-            $draw = $group->withDrawLock(function (Group $locked) use ($request, $matcher) {
+            $group->withDrawLock(function (Group $locked) use ($request, $matcher, $delivery) {
                 $this->ensureNoActiveDraw($locked);
                 $participants = $locked->eligibleParticipants()->get(['id', 'name'])->keyBy('id');
                 $pairs = $matcher->match($participants, $locked->restrictions()->get());
@@ -57,9 +56,13 @@ class AsDrawController extends Controller
                 }
                 $draw->events()->create(['actor_id' => $request->user()->id, 'type' => 'confirmed']);
 
-                DB::afterCommit(fn () => $this->notifyParticipants($draw));
-
-                return $draw;
+                $delivery->register($draw);
+                $channels = $draw->notifications()->distinct()->pluck('channel');
+                DB::afterCommit(function () use ($draw, $channels, $delivery) {
+                    foreach ($channels as $channel) {
+                        $delivery->dispatch($draw, $channel);
+                    }
+                });
             });
         } catch (ValidationException $exception) {
             if ($request->expectsJson()) {
@@ -114,6 +117,8 @@ class AsDrawController extends Controller
             }
 
             $draw->update(['cancelled_at' => now()]);
+            $draw->notifications()->whereIn('status', [DrawNotification::PENDING, DrawNotification::FAILED])
+                ->update(['status' => DrawNotification::DISCARDED, 'retry_at' => null]);
             $draw->events()->create([
                 'actor_id' => $request->user()->id,
                 'type' => 'cancelled',
@@ -127,22 +132,5 @@ class AsDrawController extends Controller
         });
 
         return redirect()->route('groups.edit', $group)->with('success', 'Sorteio cancelado. A lista e as restrições podem ser ajustadas.');
-    }
-
-    private function notifyParticipants(AsDraw $draw): void
-    {
-        $jobs = ['email' => new SendDrawEmail($draw->id)];
-        if (SendDrawWebPush::enabled()) {
-            $jobs['push'] = new SendDrawWebPush($draw->id);
-        }
-
-        foreach ($jobs as $channel => $job) {
-            try {
-                dispatch($job);
-            } catch (\Throwable) {
-                $draw->events()->create(['type' => 'notification_dispatch_failed', 'details' => ['channel' => $channel]]);
-                Log::warning('Falha ao iniciar os avisos do sorteio.', ['draw_id' => $draw->id, 'channel' => $channel]);
-            }
-        }
     }
 }

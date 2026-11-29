@@ -1,5 +1,14 @@
 .git
 .env
+.env.*
+!.env.example
+*.sql
+*.sql.gz
+*.sqlite
+*.sqlite3
 node_modules
 storage/logs/*
+storage/framework/sessions/*
+storage/framework/cache/*
+bootstrap/cache/*.php
 vendor

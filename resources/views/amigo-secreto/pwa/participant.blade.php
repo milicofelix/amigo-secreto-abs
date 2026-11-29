@@ -5,7 +5,7 @@
 <x-amigo-secreto-form-assets />
 
 @push('head')
-    <script src="{{ asset('pwa-participant.js') }}?v=8" defer></script>
+    <script src="{{ asset('pwa-participant.js') }}?v=9" defer></script>
 @endpush
 
 @section('content')
@@ -57,8 +57,22 @@
              data-invite-scope="{{ $participant->inviteScope(request()->attributes->get('participant.identity')?->session_version) }}"
              data-status-url="{{ route('participant.status.update', absolute: false) }}"
              data-push-url="{{ route('pwa.push.subscribe', absolute: false) }}"
+             data-push-status-url="{{ route('pwa.push.status', absolute: false) }}"
              data-push-key="{{ \App\Jobs\SendDrawWebPush::enabled() ? config('services.web_push.public_key') : '' }}">
             <p><strong>{{ $participant->name }}</strong> · {{ $participant->group?->name }}</p>
+            @if ($chatTopics !== [])
+                <section class="section" aria-labelledby="chat-topics-heading">
+                    <h2 id="chat-topics-heading">Chat anônimo</h2>
+                    <div class="actions">
+                        @foreach ($chatTopics as $topic)
+                            <a class="button secondary" href="{{ route('pwa.chat.show', $topic['id'], absolute: false) }}">
+                                {{ $topic['title'] }}
+                                @if ($topic['unread']) · {{ $topic['unread'] }} {{ $topic['unread'] === 1 ? 'nova mensagem' : 'novas mensagens' }} @endif
+                            </a>
+                        @endforeach
+                    </div>
+                </section>
+            @endif
             <section class="section" aria-labelledby="participation-heading">
                 <h2 id="participation-heading">Minha participação</h2>
                 <p>{{ $participant->participationLabel() }}</p>

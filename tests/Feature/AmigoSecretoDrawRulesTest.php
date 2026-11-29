@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Jobs\SendDrawEmail;
+use App\Models\AmigoSecreto\DrawNotification;
 use App\Models\User;
 use App\Services\ParticipantInvitation;
+use App\Services\DrawNotificationDelivery;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +28,7 @@ class AmigoSecretoDrawRulesTest extends TestCase
             'collective_reveal_timezone' => config('app.timezone'),
         ]);
         [$ana, $bia, $caio] = collect(['Ana', 'Bia', 'Caio'])
-            ->map(fn ($name) => $group->participants()->forceCreate(['name' => $name, 'participation_status' => 'confirmed']));
+            ->map(fn ($name) => $group->participants()->forceCreate(['name' => $name, 'email' => $name.'@example.test', 'participation_status' => 'confirmed']));
         $group->restrictions()->create(['participant_id' => $ana->id, 'cannot_draw_id' => $bia->id]);
         $restriction = $group->restrictions()->create(['participant_id' => $bia->id, 'cannot_draw_id' => $ana->id]);
 
@@ -196,7 +198,34 @@ class AmigoSecretoDrawRulesTest extends TestCase
             }
         }
 
-        (new SendDrawEmail($draw->id))->handle();
+        $delivery = app(DrawNotificationDelivery::class);
+        $delivery->register($draw);
+        (new SendDrawEmail($draw->id))->handle($delivery);
         Mail::assertNothingSent();
+        $this->assertSame(DrawNotification::DISCARDED, $draw->notifications()->sole()->status);
+    }
+
+    public function test_failed_notifications_can_be_reopened_without_dispatching_accepted_notices_again(): void
+    {
+        $this->signInOrganizer();
+        $group = $this->ownedGroup(['name' => 'Grupo de avisos']);
+        $draw = $group->draws()->create(['status' => 'completed', 'drawn_at' => now()]);
+        $participants = [];
+        foreach (['Falhou', 'Aceito'] as $name) {
+            $participants[] = $group->participants()->create(['name' => $name, 'email' => $name.'@example.test']);
+        }
+        [$first, $second] = $participants;
+        $draw->assignments()->create(['giver_id' => $first->id, 'receiver_id' => $second->id]);
+        $draw->assignments()->create(['giver_id' => $second->id, 'receiver_id' => $first->id]);
+        $delivery = app(DrawNotificationDelivery::class);
+        $delivery->register($draw);
+        $delivery->process($draw->id, DrawNotification::EMAIL, fn ($notice) => $notice->participant_id === $first->id
+            ? DrawNotification::FAILED : DrawNotification::ACCEPTED);
+
+        Mail::fake();
+        $this->artisan('amigo-secreto:notificacoes', ['--draw' => $draw->id, '--retry-failed' => true])->assertSuccessful();
+        (new SendDrawEmail($draw->id))->handle($delivery);
+        $this->assertSame(2, $draw->notifications()->where('status', DrawNotification::ACCEPTED)->count());
+        Mail::assertSentCount(1);
     }
 }

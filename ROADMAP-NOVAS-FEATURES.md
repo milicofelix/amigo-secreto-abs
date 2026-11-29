@@ -81,11 +81,14 @@ Commit sugerido — `git c "feat: preserva o histórico e valida a revelação c
 **Objetivo**  
 Entregar avisos a participantes elegíveis e permitir retomar envios após falhas.
 
-- [ ] Vincular as inscrições de push ao dispositivo e ao acesso do participante. Revogar ou desativar inscrições afetadas por perda de acesso, sem invalidar dispositivos que continuam autorizados.
-- [ ] Confirmar como a hospedagem compartilhada executa e monitora filas. Validar os canais de envio em homologação.
-- [ ] Persistir uma pendência por aviso, destinatário e canal junto com a confirmação do sorteio. Processar após o commit, com retentativa e deduplicação dos envios já confirmados.
-- [ ] Distinguir no histórico o aviso pendente, aceito pelo provedor, descartado e com falha. Manter o texto genérico e excluir tokens, pares e logs dos artefatos de publicação.
+- [x] Vincular as inscrições de push ao dispositivo e ao acesso do participante. Revogar ou desativar inscrições afetadas por perda de acesso, preservando os demais dispositivos autorizados.
+- [x] Documentar worker, cron, monitoramento e retomada manual no [README](README.md#filas-e-retomada-dos-avisos).
+- [x] Persistir uma pendência por aviso, destinatário e canal junto com a confirmação do sorteio. Processar após o commit, com retentativa e deduplicação dos envios registrados como aceitos.
+- [x] Distinguir no histórico os avisos pendentes, aceitos pelo transporte, descartados e com falha. Manter o texto genérico e excluir credenciais, pares e logs dos artefatos de publicação.
+- [ ] Confirmar no painel da hospedagem a disponibilidade de cron ou supervisor e validar a entrega em homologação.
 - [ ] Validar no MySQL o reprocessamento e as operações concorrentes relevantes. Confirmar entrega real e abertura pelo ícone em Android e iPhone.
+
+A retomada é agendada a cada minuto. Sorteios anteriores à migração mantêm seus eventos no histórico. Inscrições push antigas aguardam nova ativação em cada dispositivo.
 
 **Critério de aceite**  
 Uma falha de fila deixa o aviso disponível para reprocessamento. Os envios já registrados como aceitos são ignorados na retomada. Dispositivos revogados deixam de receber novos avisos.
@@ -93,7 +96,7 @@ Uma falha de fila deixa o aviso disponível para reprocessamento. Os envios já 
 **Teste manual no navegador**
 
 1. Em homologação, ative push em dois perfis de teste, revogue um dispositivo e confirme um sorteio. Confira o histórico e o recebimento no dispositivo elegível.
-2. Simule uma falha de processamento em homologação, confira a pendência e retome a fila. Verifique que o provedor não recebe um segundo envio para um aviso já registrado como aceito.
+2. Simule uma falha de processamento em homologação, confira a pendência no histórico e retome a fila com `php artisan amigo-secreto:notificacoes --draw=ID --retry-failed`. Em MySQL, inicie dois workers para esse cenário de teste e confira que cada aviso aceito possui um único registro de envio.
 3. No Android e no iPhone, receba um aviso com o app em segundo plano e toque nele para abrir o portal. Confira o texto genérico da mensagem.
 
 Commit sugerido — `git c "feat: registra e reprocessa avisos do sorteio"`
@@ -124,4 +127,4 @@ Commit sugerido — `git c "feat: adiciona confirmação, verificação de regra
 
 Reavaliar a autenticação por WhatsApp para participantes sem e-mail. O fluxo foi implementado com a API simulada e a opção fica desativada por padrão. Antes de desativá-la em um ambiente que já a utiliza, peça a quem entra só pelo celular que adicione um e-mail verificado em **Minha conta**.
 
-Avaliar chat anônimo, telão e IA depois de validar as quatro fases em uso real. O motor de sorteio continua na arquitetura atual com Laravel, Blade e PWA.
+O [roadmap do chat anônimo](ROADMAP-CHAT-ANONIMO.md) descreve a próxima evolução do portal do participante. Telão e IA ficam para avaliação depois de validar as quatro fases em uso real. O motor de sorteio continua na arquitetura atual com Laravel, Blade e PWA.

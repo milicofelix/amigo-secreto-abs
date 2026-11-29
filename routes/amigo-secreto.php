@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AmigoSecreto\AsDrawController;
 use App\Http\Controllers\AmigoSecreto\DashboardController;
+use App\Http\Controllers\AmigoSecreto\DrawChatController;
 use App\Http\Controllers\AmigoSecreto\GroupController;
 use App\Http\Controllers\AmigoSecreto\GroupJoinController;
 use App\Http\Controllers\AmigoSecreto\ParticipantIdentityController;
@@ -86,6 +87,15 @@ Route::middleware(VerifyPwaParticipant::class)->group(function () {
     Route::post('participante/acesso/celular', [ParticipantIdentityController::class, 'changePhone'])
         ->middleware('throttle:verified-participant-whatsapp')->name('participant.identity.phone');
     Route::get('meu-amigo', [ParticipantPwaController::class, 'show'])->name('pwa.participant');
+    Route::prefix('meu-amigo/chat/{conversation}')
+        ->where(['conversation' => '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}'])
+        ->name('pwa.chat.')->group(function () {
+            Route::get('', [DrawChatController::class, 'show'])->name('show');
+            Route::get('mensagens', [DrawChatController::class, 'messages'])->name('messages');
+            Route::post('mensagens', [DrawChatController::class, 'send'])->name('send');
+            Route::post('lida', [DrawChatController::class, 'read'])->name('read');
+            Route::post('silenciar', [DrawChatController::class, 'mute'])->name('mute');
+        });
     Route::post('meu-amigo/verificar', [ParticipantPwaController::class, 'verify'])
         ->middleware('throttle:participant-code')->name('pwa.participant.verify');
     Route::patch('meu-amigo/email', [ParticipantPwaController::class, 'emailPreference'])->name('pwa.participant.email');
@@ -97,5 +107,7 @@ Route::middleware(VerifyPwaParticipant::class)->group(function () {
     Route::post('meu-amigo/notificacoes', [ParticipantPwaController::class, 'subscribe'])
         ->middleware('throttle:20,1')->name('pwa.push.subscribe');
     Route::delete('meu-amigo/notificacoes', [ParticipantPwaController::class, 'unsubscribe'])->name('pwa.push.unsubscribe');
+    Route::post('meu-amigo/notificacoes/status', [ParticipantPwaController::class, 'pushStatus'])
+        ->middleware('throttle:30,1')->name('pwa.push.status');
     Route::post('participant/status/update', [ParticipantStatusController::class, 'update'])->name('participant.status.update');
 });

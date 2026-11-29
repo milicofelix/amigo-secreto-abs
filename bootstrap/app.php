@@ -21,5 +21,28 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(fn () => route('home', absolute: false));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['code', 'token', 'invite', 'otp', 'phone']);
+        $exceptions->dontFlash(['code', 'token', 'invite', 'otp', 'phone', 'body']);
+        $exceptions->report(function (Throwable $exception) {
+            if (!app('request')->is('meu-amigo/chat/*')) {
+                return;
+            }
+
+            \Illuminate\Support\Facades\Log::warning('Falha ao processar a conversa.', ['type' => $exception::class]);
+
+            return false;
+        });
+        $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response) {
+            if (request()->is('meu-amigo/chat/*')) {
+                if ($response->getStatusCode() === 401 && !request()->expectsJson()) {
+                    $response = response()->view('amigo-secreto.pwa.chat-unauthorized', [], 401);
+                } elseif ($response->getStatusCode() >= 500) {
+                    $message = 'Não foi possível acessar o chat. Tente novamente em instantes.';
+                    $response = request()->expectsJson() ? response()->json(['message' => $message], 500) : response($message, 500);
+                }
+                $response->headers->set('Cache-Control', 'private, no-store');
+                $response->headers->set('Referrer-Policy', 'no-referrer');
+            }
+
+            return $response;
+        });
     })->create()->usePublicPath(dirname(__DIR__).'/public_html');

@@ -2,10 +2,13 @@
 
 namespace App\Services;
 
+use App\Models\AmigoSecreto\Group;
 use App\Models\AmigoSecreto\Participant;
 use App\Models\AmigoSecreto\ParticipantIdentity;
+use App\Models\AmigoSecreto\ParticipantPushSubscription;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class ParticipantAccess
 {
@@ -35,6 +38,10 @@ class ParticipantAccess
 
     public static function authenticate(Request $request, ParticipantIdentity $identity, ?int $participantId): void
     {
+        if ($request->session()->has('pwa_participant') || ($request->session()->has('participant_identity')
+            && $request->session()->get('participant_identity.id') !== $identity->id)) {
+            self::revokePushDevice($request);
+        }
         $request->session()->regenerate(true);
         $request->session()->forget('pwa_participant');
         $request->session()->put('participant_identity', [
@@ -43,5 +50,33 @@ class ParticipantAccess
             'expires' => now()->addDays(30)->timestamp,
             'member' => $participantId,
         ]);
+    }
+
+    public static function pushDeviceHash(Request $request, bool $create = false): ?string
+    {
+        $device = $request->session()->get('participant_push_device');
+        if (!$device && $create) {
+            $device = Str::random(48);
+            $request->session()->put('participant_push_device', $device);
+        }
+
+        return $device ? hash('sha256', $device) : null;
+    }
+
+    public static function revokePushDevice(Request $request): void
+    {
+        $device = self::pushDeviceHash($request);
+        if (!$device) {
+            return;
+        }
+
+        $subscriptions = ParticipantPushSubscription::where('device_hash', $device);
+        $groups = Group::whereHas('participants', fn ($participants) => $participants->whereIn(
+            'id', (clone $subscriptions)->select('participant_id')
+        ));
+        foreach ($groups->lazyById() as $group) {
+            $group->withDrawLock(fn (Group $locked) => (clone $subscriptions)
+                ->whereIn('participant_id', $locked->participants()->select('id'))->delete());
+        }
     }
 }
