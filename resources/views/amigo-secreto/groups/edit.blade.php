@@ -127,8 +127,14 @@
                 @if ($group->join_invite_expires_at?->isFuture())
                     <p class="my-2 text-sm text-gray-700">Link reutilizável até <time datetime="{{ $group->join_invite_expires_at->toIso8601String() }}">{{ $group->join_invite_expires_at->format('d/m/Y H:i') }}</time>. Cada pessoa deve usar o próprio e-mail.</p>
                     <label for="group-invite">Link para solicitar ingresso</label>
-                    <input id="group-invite" class="block w-full border rounded p-2" readonly
-                           value="{{ route('participant.identity').'#ingresso='.$group->join_invite_code }}">
+                    <div data-copy-link>
+                        <div class="flex flex-wrap gap-2">
+                            <input id="group-invite" class="min-w-0 flex-1 basis-64 border rounded p-2" readonly
+                                   value="{{ route('participant.identity').'#ingresso='.$group->join_invite_code }}">
+                            <button type="button" class="as-button as-button-secondary whitespace-nowrap">Copiar link</button>
+                        </div>
+                        <p class="text-sm text-gray-700" role="status"></p>
+                    </div>
                     <form class="mt-2" method="POST" action="{{ route('groups.join.destroy', $group, absolute: false) }}">
                         @csrf @method('DELETE')
                         <button class="text-red-700 underline">Revogar link geral</button>

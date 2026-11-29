@@ -4,10 +4,23 @@
     const whatsApp = document.getElementById('identity-whatsapp');
     const account = document.getElementById('identity-account');
     const inviteField = request.elements.invite;
+    const emailField = request.elements.email;
+    const requestSubmit = document.getElementById('identity-request-submit');
+    let requestedInvite;
+    let submittingInvite = false;
+
+    function invitationDetails() {
+        return { code: inviteField.value.trim(), email: emailField.value.trim().toLowerCase() };
+    }
 
     function updateEntry() {
-        const joining = Boolean(inviteField.value.trim());
-        document.getElementById('identity-request-submit').textContent = joining ? 'Aceitar convite' : 'Enviar link de acesso';
+        if (submittingInvite) return;
+
+        const { code, email } = invitationDetails();
+        const joining = Boolean(code);
+        const alreadyRequested = joining && requestedInvite?.code === code && requestedInvite.email === email;
+        requestSubmit.disabled = alreadyRequested;
+        requestSubmit.textContent = alreadyRequested ? 'Link de confirmação solicitado' : joining ? 'Aceitar convite' : 'Enviar link de acesso';
         document.getElementById('identity-instructions').textContent = joining
             ? 'Informe o e-mail de quem vai participar. O link de confirmação será solicitado para esse endereço.'
             : 'Use o e-mail da sua conta para receber um link de acesso.';
@@ -56,10 +69,23 @@
     }
 
     inviteField.addEventListener('input', updateEntry);
-    updateEntry();
+    emailField.addEventListener('input', updateEntry);
+    request.addEventListener('submit', (event) => {
+        if (requestSubmit.disabled) {
+            event.preventDefault();
+        } else if (inviteField.value.trim()) {
+            submittingInvite = true;
+            requestSubmit.disabled = true;
+            requestSubmit.textContent = 'Solicitando link…';
+        }
+    });
     window.addEventListener('hashchange', readLink);
     window.addEventListener('pageshow', (event) => {
         if (event.persisted) location.reload();
     });
     readLink();
+    if (request.hasAttribute('data-invite-requested')) {
+        requestedInvite = { code: inviteField.value, email: emailField.defaultValue.trim().toLowerCase() };
+    }
+    updateEntry();
 })();

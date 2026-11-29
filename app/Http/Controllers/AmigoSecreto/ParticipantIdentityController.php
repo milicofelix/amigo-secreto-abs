@@ -124,7 +124,7 @@ class ParticipantIdentityController extends Controller
 
         if (in_array($outcome, ['submitted', 'updated'], true)) {
             return redirect()->route('participant.identity')->with('identity_status', $outcome === 'updated'
-                ? 'Solicitação atualizada. Aguarde a aprovação do organizador.'
+                ? 'Dados da solicitação atualizados. O ingresso segue aguardando a aprovação do organizador.'
                 : 'Solicitação enviada ao organizador. Acompanhe o status em Meus grupos.');
         }
 
@@ -217,6 +217,10 @@ class ParticipantIdentityController extends Controller
             : 'Se o endereço for elegível, você receberá um link para confirmar o acesso.';
         if (app()->isLocal() && SendParticipantIdentityLink::mailTransport() === 'log') {
             $status = 'Neste ambiente local, procure a mensagem mais recente destinada ao e-mail informado em storage/logs/laravel.log. Use o link dessa mensagem em até 15 minutos.';
+        }
+
+        if ($invite && $result === true) {
+            $response->with('invite_link_requested', true);
         }
 
         return $response->with('identity_status', $status);

@@ -5,7 +5,7 @@
 <x-amigo-secreto-form-assets />
 
 @push('head')
-    <script src="{{ asset('participant-identity.js') }}?v=5" defer></script>
+    <script src="{{ asset('participant-identity.js') }}?v=6" defer></script>
 @endpush
 
 @section('content')
@@ -39,7 +39,8 @@
         </div>
     </form>
 
-    <form id="identity-request" method="POST" action="{{ route('participant.identity.link', absolute: false) }}">
+    <form id="identity-request" method="POST" action="{{ route('participant.identity.link', absolute: false) }}"
+          @if (session('invite_link_requested') && !$errors->any()) data-invite-requested @endif>
         @csrf
         <p id="identity-instructions">Use o e-mail da sua conta para receber um link de acesso.</p>
         <label for="identity-email">Seu e-mail</label>
@@ -99,11 +100,19 @@
                     <button class="secondary">{{ $member->group->name }}</button>
                 </form>
             @empty
-                <p>Nenhum grupo vinculado.</p>
+                @if ($pending->isEmpty())
+                    <p>Nenhum grupo vinculado.</p>
+                @endif
             @endforelse
-            @foreach ($pending as $item)
-                <p>{{ $item->group->name }} · Aguardando aprovação</p>
-            @endforeach
+            @if ($pending->isNotEmpty())
+                <h3>Solicitações de ingresso</h3>
+                <ul>
+                    @foreach ($pending as $item)
+                        <li>{{ $item->group->name }} · Aguardando aprovação</li>
+                    @endforeach
+                </ul>
+                <a href="{{ route('participant.identity', absolute: false) }}" class="button secondary">Atualizar status</a>
+            @endif
         </section>
 
         <details class="section">

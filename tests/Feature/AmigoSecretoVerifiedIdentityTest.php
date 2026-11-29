@@ -124,7 +124,7 @@ class AmigoSecretoVerifiedIdentityTest extends TestCase
         $this->assertDatabaseCount('participant_join_requests', 0);
         $this->post($verify, $confirmation + ['name' => 'Pessoa de teste'])->assertRedirect(route('participant.identity'));
         $this->assertDatabaseCount('participants', 0);
-        $this->get(route('participant.identity'))->assertSee('Aguardando aprovação');
+        $this->get(route('participant.identity'))->assertSee('Aguardando aprovação')->assertDontSee('Nenhum grupo vinculado.');
         $this->actingAs($organizer)->post(route('groups.join.approve', [$group, $group->joinRequests()->sole()]))->assertRedirect();
         $member = $group->participants()->sole();
         $identity = ParticipantIdentity::findOrFail($member->identity_id);

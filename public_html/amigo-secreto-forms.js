@@ -105,6 +105,30 @@
         });
     });
 
+    document.querySelectorAll('[data-copy-link]').forEach((container) => {
+        const input = container.querySelector('input');
+        const button = container.querySelector('button');
+        const status = container.querySelector('[role="status"]');
+
+        button.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(input.value);
+                status.textContent = 'Link copiado!';
+            } catch {
+                input.focus();
+                input.select();
+                let copied = false;
+                try {
+                    copied = document.execCommand('copy');
+                } catch {
+                    // O texto selecionado continua disponível para cópia manual.
+                }
+                if (copied) button.focus();
+                status.textContent = copied ? 'Link copiado!' : 'Link selecionado. Use o comando Copiar do navegador.';
+            }
+        });
+    });
+
     function originalValue(field) {
         if ('originalValue' in field.dataset) return field.dataset.originalValue;
         if (field instanceof HTMLSelectElement) {
