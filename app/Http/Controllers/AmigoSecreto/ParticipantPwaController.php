@@ -47,7 +47,7 @@ class ParticipantPwaController extends Controller
                 return redirect()->to(route('participant.identity').'#ingresso='.$data['code']);
             }
 
-            throw ValidationException::withMessages(['code' => 'Código inválido, já utilizado, revogado ou vencido. Se você já confirmou sua conta, entre com seu contato verificado. Para um novo convite, fale com o organizador.']);
+            throw ValidationException::withMessages(['code' => 'Código inválido, já utilizado, revogado ou vencido. Se já faz parte do grupo, use o campo de e-mail acima para solicitar um link de acesso.']);
         }
 
         $request->session()->regenerate(true);

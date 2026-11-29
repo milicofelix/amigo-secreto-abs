@@ -1,0 +1,75 @@
+.draw-results-page { font-family: system-ui, sans-serif; }
+.draw-results-page > nav { background: transparent; box-shadow: none; }
+.draw-results-page > nav > div, .draw-results-page > main > div { max-width: 58rem; }
+.draw-results-page > nav > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; margin-inline: auto; padding: .85rem 1rem 0; }
+.draw-results-page > nav > div > a { display: inline-flex; align-items: center; gap: .55rem; color: #fff; font-weight: 750; text-decoration: none; }
+.draw-brand-icon { font-size: 1.55rem; }
+.draw-results-page > nav > div > div { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.draw-results-page > nav > div > div > a,
+.draw-results-page > nav summary,
+.draw-results-page > nav button { color: #fff; }
+.draw-results-page > nav > div > div > a { text-decoration: none; }
+.draw-results-page > nav > div > div > a:hover { text-decoration: underline; }
+.draw-results-page > nav details { position: relative; }
+.draw-results-page > nav summary { display: flex; align-items: center; gap: .4rem; padding: .3rem .55rem; border-radius: .5rem; background: #32155d85; cursor: pointer; list-style: none; }
+.draw-results-page > nav summary::-webkit-details-marker { display: none; }
+.draw-results-page > nav summary span { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draw-results-page > nav summary svg { width: 1rem; height: 1rem; flex: none; }
+.draw-results-page > nav details > div { position: absolute; left: 0; z-index: 50; width: min(16rem, calc(100vw - 2rem)); margin-top: .35rem; border-radius: .55rem; background: white; box-shadow: 0 10px 28px #31215a30; }
+.draw-results-page > nav details ul { max-height: 14rem; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.draw-results-page > nav details a { display: block; padding: .45rem .7rem; color: var(--as-theme-purple); }
+.draw-results-page > nav button { padding: 0; border: 0; background: transparent; font: inherit; cursor: pointer; }
+.draw-results-page > main { padding-block: .25rem 2.5rem; }
+.draw-results-page > main > div { margin-inline: auto; padding-inline: 1rem; }
+.draw-results-page > footer { background: #eee9f7; border-color: var(--as-theme-line); color: var(--as-theme-muted); }
+
+.draw-role { display: inline-flex; align-items: center; padding: .2rem .65rem; border: 1px solid #e0c5ff55; border-radius: 999px; background: #32155d85; color: #fff; font-size: .8rem; white-space: nowrap; }
+.draw-hero p { font-size: clamp(1.03rem, 2.7vw, 1.45rem); font-weight: 650; }
+
+.draw-results, .draw-results * { box-sizing: border-box; }
+.draw-results { position: relative; padding: clamp(.75rem, 3vw, 1.55rem); border: 1px solid #fff; border-radius: 1.25rem; background: #fdfcfe; box-shadow: 0 16px 38px #31215a26; }
+.draw-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.draw-icon { width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.draw-notice { display: flex; align-items: center; justify-content: center; gap: .65rem; margin: 0 0 1rem; padding: .85rem; border-radius: .85rem; background: #eee6fb; color: #382268; font-weight: 650; overflow-wrap: anywhere; }
+.draw-notice > .draw-icon { width: 1.55rem; height: 1.55rem; color: var(--as-theme-purple); }
+.draw-notice-warning { background: #fff4e2; color: #773b0e; }
+
+.draw-members { display: grid; gap: .7rem; margin: 0; padding: 0; list-style: none; }
+.draw-member {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+    align-items: center;
+    gap: .65rem 1rem;
+    padding: clamp(.7rem, 2.4vw, 1rem);
+    border: 1px solid var(--as-theme-line);
+    border-radius: .95rem;
+    background: #faf8fd;
+    box-shadow: 0 2px 5px #31215a0c;
+}
+.draw-member-profile, .draw-member-actions { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.draw-member-profile strong { font-size: 1.07rem; line-height: 1.35; overflow-wrap: anywhere; }
+.draw-avatar { display: grid; place-items: center; width: 2.65rem; height: 2.65rem; flex: none; border-radius: .72rem; background: #eae0fb; color: var(--as-theme-purple); }
+.draw-avatar .draw-icon { width: 1.45rem; height: 1.45rem; }
+.draw-member-actions { flex-direction: column; align-items: flex-start; gap: .38rem; }
+.draw-pill { display: inline-flex; align-items: center; gap: .42rem; margin: 0; padding: .3rem .65rem; border-radius: .65rem; background: #eeebf7; color: #49435e; font-size: .85rem; font-weight: 650; line-height: 1.35; }
+.draw-pill-success { background: #daf4e5; color: #175d37; }
+.draw-gift-status { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: .4rem 1rem; color: var(--as-theme-muted); font-size: .85rem; }
+.draw-gift-status label { display: inline-flex; align-items: center; gap: .4rem; }
+.draw-gift-status input { accent-color: var(--as-theme-purple); margin: 0; }
+
+.draw-button { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.5rem; padding: .42rem .8rem; border: 1px solid transparent; border-radius: .65rem; font-weight: 700; text-decoration: none; }
+.draw-button-outline { border-color: #b29bd9; background: #fff; color: var(--as-theme-purple); }
+.draw-button-outline:hover { background: #eee6fb; }
+.draw-button-primary { padding-inline: 1.15rem; background: linear-gradient(140deg, #7535cb, #46208e); color: white; }
+.draw-button-primary:hover { background: #452088; }
+.draw-button:focus-visible { outline: 3px solid #8a53d3; outline-offset: 2px; }
+.draw-empty { text-align: center; padding: 1.4rem 0; }
+.draw-empty p { margin: 0 0 .8rem; color: var(--as-theme-muted); }
+.draw-summary { display: flex; flex-direction: column; align-items: center; gap: .85rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--as-theme-line); text-align: center; }
+.draw-summary .draw-pill { padding: .55rem .8rem; }
+
+@media (max-width: 36rem) {
+    .draw-results-page > main > div { padding-inline: .65rem; }
+    .draw-member { grid-template-columns: minmax(0, 1fr); }
+    .draw-member-actions { align-items: flex-start; }
+}

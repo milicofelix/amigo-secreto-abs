@@ -5,7 +5,7 @@
 <x-amigo-secreto-form-assets />
 
 @push('head')
-    <script src="{{ asset('pwa-participant.js') }}?v=7" defer></script>
+    <script src="{{ asset('pwa-participant.js') }}?v=8" defer></script>
 @endpush
 
 @section('content')
@@ -17,38 +17,38 @@
 
     @php($showEntry = !$participant || $errors->hasAny(['code', 'email']) || session('invite_error') || session('recovery_status'))
     <div id="participant-entry" @if (!$showEntry) hidden @endif>
-        <div class="actions">
-            <a class="button" href="{{ route('participant.identity', absolute: false) }}">Entrar com contato verificado</a>
-        </div>
-        <p>Se recebeu um convite, informe o código abaixo.</p>
+        <p>Já faz parte de um grupo? Informe o e-mail que usou no cadastro para receber seu link de acesso.</p>
         @if (session('invite_error'))
             <p class="error" role="alert">{{ session('invite_error') }}</p>
         @endif
-        <form method="POST" action="{{ route('pwa.participant.verify', absolute: false) }}">
-            @csrf
-            <label for="participant-code">Código do convite</label>
-            <input id="participant-code" name="code" type="password" autocomplete="off" required maxlength="48">
-            @error('code')
-                <p class="error" role="alert">{{ $message }}</p>
-            @enderror
-            <button>Continuar</button>
-        </form>
         @if (session('recovery_status'))
             <p class="notice" role="status">{{ session('recovery_status') }}</p>
         @endif
-        <details class="section" @if ($errors->has('email')) open @endif>
-            <summary>Perdi meu convite</summary>
-            <p>Informe o e-mail cadastrado pelo organizador para receber um link de acesso. Se você não tiver um e-mail cadastrado, peça ao organizador que reenvie o convite.</p>
-            <form method="POST" action="{{ route('pwa.participant.recover', absolute: false) }}">
+        <form method="POST" action="{{ route('pwa.participant.recover', absolute: false) }}">
+            @csrf
+            <label for="recovery-email">E-mail cadastrado</label>
+            <input id="recovery-email" name="email" type="email" autocomplete="email" required maxlength="255" value="{{ old('email') }}">
+            @error('email')
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
+            <button>Enviar link de acesso</button>
+        </form>
+        <details id="participant-invite" class="section" @if ($errors->has('code')) open @endif>
+            <summary>Tenho um código de convite</summary>
+            <p>Use o código que recebeu para solicitar ingresso ou abrir um convite antigo.</p>
+            <form method="POST" action="{{ route('pwa.participant.verify', absolute: false) }}">
                 @csrf
-                <label for="recovery-email">E-mail cadastrado</label>
-                <input id="recovery-email" name="email" type="email" autocomplete="email" required maxlength="255">
-                @error('email')
+                <label for="participant-code">Código do convite</label>
+                <input id="participant-code" name="code" type="password" autocomplete="off" required maxlength="48">
+                @error('code')
                     <p class="error" role="alert">{{ $message }}</p>
                 @enderror
-                <button class="secondary">Enviar link de acesso</button>
+                <button class="secondary">Continuar com código</button>
             </form>
         </details>
+        @if (request()->attributes->has('participant.identity') || \App\Services\ParticipantWhatsApp::enabled())
+            <p><a href="{{ route('participant.identity', absolute: false) }}">Meus grupos e opções de acesso</a></p>
+        @endif
     </div>
     @if ($participant)
         <div id="participant-session" @if ($showEntry) hidden @endif>

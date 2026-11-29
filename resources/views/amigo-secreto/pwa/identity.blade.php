@@ -1,24 +1,21 @@
 @extends('layouts.amigo-secreto-private')
 
 @section('title', 'Acesso do participante')
-@section('private-body-class', 'identity-page')
+@section('private-body-class', 'as-celebration-page identity-page')
 @section('private-brand-icon')<span aria-hidden="true">🎁</span>@endsection
 
 <x-amigo-secreto-form-assets />
 
 @push('head')
-    <link rel="stylesheet" href="{{ asset('css/participant-identity.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/amigo-secreto-celebration.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/participant-identity.css') }}?v=2">
     <script src="{{ asset('participant-identity.js') }}?v=7" defer></script>
 @endpush
 
 @section('content')
-<div class="identity-hero">
-    <div>
-        <h1>Acesso do participante</h1>
-        <p>Receba um link de acesso ou use um código para solicitar ingresso em um grupo.</p>
-    </div>
-    <img src="{{ asset('images/participant-gifts.webp') }}" alt="" width="640" height="427" fetchpriority="high">
-</div>
+<x-amigo-secreto-celebration-hero title="Acesso do participante">
+    Receba um link de acesso ou use um código para solicitar ingresso em um grupo.
+</x-amigo-secreto-celebration-hero>
 
 <svg class="identity-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="identity-mail-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 7 9-7"/></symbol>

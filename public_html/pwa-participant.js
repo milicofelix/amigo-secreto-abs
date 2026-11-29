@@ -11,8 +11,10 @@
         if (session) session.hidden = true;
 
         const input = document.getElementById('participant-code');
+        const invite = document.getElementById('participant-invite');
         const code = fragment.get('convite');
         if (input && /^(?:[A-Za-z0-9]{24}|[A-Za-z0-9]{48})$/.test(code)) {
+            if (invite) invite.open = true;
             input.value = code;
         }
         return true;

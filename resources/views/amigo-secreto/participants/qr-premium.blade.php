@@ -16,7 +16,12 @@
     @endif
 
     @if ($participant->identity_id)
-        <p>Conta verificada e participação vinculada. O acesso e a recuperação são gerenciados pelo titular.</p>
+        <p>Conta verificada e participação vinculada.</p>
+        @if ($participant->identity?->email)
+            <p>Para entrar, o participante solicita um link com o endereço {{ $participant->masked_email }} em <a href="{{ route('pwa.participant', absolute: false) }}">Meu Amigo Secreto</a>. O link é enviado ao titular.</p>
+        @else
+            <p>O titular usa o celular verificado em <a href="{{ route('participant.identity', absolute: false) }}">Acesso do participante</a>, quando a confirmação por WhatsApp estiver habilitada.</p>
+        @endif
     @elseif ($needsReplacement)
         <p class="notice">Substitua o convite anterior para vincular o novo código ao contato autorizado.</p>
     @elseif ($participant->hasActiveInvite())

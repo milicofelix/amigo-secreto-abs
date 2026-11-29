@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Mail\ParticipantAccessRecovery;
+use App\Models\AmigoSecreto\Participant;
+use App\Models\AmigoSecreto\ParticipantIdentity;
 use App\Services\ParticipantInvitation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -93,5 +95,27 @@ class AmigoSecretoParticipantNavigationTest extends TestCase
         $latestLink = Mail::sent(ParticipantAccessRecovery::class)->last()->links[0]['url'];
         $invitations->revoke($member);
         $this->from($portal)->post($verify, ['code' => substr($latestLink, strlen($portal.'#convite='))])->assertSessionHasErrors('code');
+    }
+
+    public function test_verified_participant_can_request_a_login_link_directly_from_the_portal(): void
+    {
+        Mail::fake();
+        $this->signInOrganizer();
+        $group = $this->ownedGroup(['name' => 'Meu grupo']);
+        $email = 'verificada@example.test';
+        $identity = ParticipantIdentity::create(['email' => $email, 'email_hash' => Participant::emailLookupHash($email), 'verified_at' => now()]);
+        $member = $group->participants()->forceCreate(['name' => 'Participante vinculada', 'identity_id' => $identity->id]);
+        Auth::logout();
+
+        $portal = route('pwa.participant');
+        $this->post(route('pwa.participant.recover'), ['email' => $email])->assertRedirect($portal)->assertSessionHas('recovery_status');
+        $this->assertNull($member->fresh()->pwa_access_hash);
+        $link = Mail::sent(ParticipantAccessRecovery::class)->sole()->links[0];
+        $this->assertSame('Entrar com meu e-mail verificado', $link['label']);
+        $this->assertStringStartsWith(route('participant.identity').'#validar=', $link['url']);
+        $this->assertFalse(session()->has('participant_identity'));
+        parse_str(parse_url($link['url'], PHP_URL_FRAGMENT), $fragment);
+        $this->post(route('participant.identity.verify'), ['token' => $fragment['validar']])->assertRedirect($portal);
+        $this->get($portal)->assertSee('Participante vinculada');
     }
 }

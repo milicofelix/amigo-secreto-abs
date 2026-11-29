@@ -27,7 +27,7 @@
     @stack('head')
 </head>
 
-<body class="bg-gray-100 text-gray-900 min-h-screen flex flex-col">
+<body class="bg-gray-100 text-gray-900 min-h-screen flex flex-col @yield('layout-class')">
 
     {{-- NAVBAR SUPERIOR --}}
     <nav class="bg-indigo-600 text-white shadow relative"> {{-- ✅ (AQUI) adicionei relative no nav para reforçar o contexto do absolute --}}
@@ -38,13 +38,17 @@
             {{-- LOGO (opcional) --}}
             <a href="{{ route('home') }}"
             class="text-lg font-bold hover:text-yellow-300 flex items-center gap-2">
-                <img src="{{ asset('images/pwa-icon-180.png') }}"
-                    class="w-7 h-7 rounded" alt="">
-                Amigo Secreto
+                @hasSection('layout-logo')
+                    @yield('layout-logo')
+                @else
+                    <img src="{{ asset('images/pwa-icon-180.png') }}" class="w-7 h-7 rounded" alt="">
+                @endif
+                @yield('layout-brand', 'Amigo Secreto')
             </a>
 
             {{-- MENU --}}
             <div class="flex flex-wrap items-center gap-4 text-sm font-semibold">
+                @yield('layout-role')
 
                 @can('access-organizer')
                 {{-- Trocar grupo --}}

@@ -1,158 +1,125 @@
 @extends('layouts.amigo-secreto')
 
-<style>
-    .reveal-again-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        box-shadow: 0 3px 6px rgba(0,0,0,0.08);
-    }
-    .reveal-again-btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 5px 10px rgba(0,0,0,0.12);
-    }
-    .qr-btn {
-        border: none;
-        background: transparent;
-        font-size: 1.2rem;
-        cursor: pointer;
-        padding-left: 6px;
-        transition: transform 0.2s ease, opacity 0.2s;
-        opacity: 0.5;
-    }
+@section('title', 'Resultado do Sorteio')
+@section('layout-class', 'as-celebration-page draw-results-page')
+@section('layout-brand', 'Amigo Secreto ABS')
+@section('layout-logo')<span class="draw-brand-icon" aria-hidden="true">🎁</span>@endsection
 
-    .qr-btn:hover {
-        transform: scale(1.15);
-        opacity: 1;
-    }
+@section('layout-role')
+    @can('manage', $group)
+        <span class="draw-role">Organizador</span>
+    @endcan
+@endsection
 
-    .participant-info {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-
-    @media (max-width: 480px) {
-        .qr-btn {
-            font-size: 1.4rem;
-            opacity: 0.8;
-        }
-    }
-
-
-</style>
-
+@push('head')
+    <link rel="stylesheet" href="{{ asset('css/amigo-secreto-celebration.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/draw-results.css') }}?v=1">
+@endpush
 
 @section('content')
-    <div class="max-w-3xl mx-auto mt-10 px-4">
+    <x-amigo-secreto-celebration-hero title="Resultado do Sorteio" class="draw-hero">
+        {{ $group->name }}
+    </x-amigo-secreto-celebration-hero>
 
-        <div class="bg-white shadow-lg rounded-lg p-6 md:p-8 border border-gray-200">
+    <svg class="draw-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+        <symbol id="draw-person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></symbol>
+        <symbol id="draw-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></symbol>
+        <symbol id="draw-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+        <symbol id="draw-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 7 9-7"/></symbol>
+        <symbol id="draw-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+        <symbol id="draw-back" viewBox="0 0 24 24"><path d="m11 5-7 7 7 7M4 12h16"/></symbol>
+    </svg>
 
-            <h1 class="text-2xl md:text-3xl font-bold text-indigo-700 text-center mb-6">
-                🎁 Resultado do Sorteio<br>
-                <span class="text-lg md:text-xl text-gray-600">— {{ $group->name }} —</span>
-            </h1>
+    <section class="draw-results" aria-label="Resultado do grupo">
+        @if(session('warning'))
+            <p class="draw-notice draw-notice-warning" role="status">{{ session('warning') }}</p>
+        @endif
 
-            @if(session('warning'))
-                <p class="mb-4 rounded bg-yellow-100 p-3 text-yellow-900" role="status">{{ session('warning') }}</p>
-            @endif
-
-            @if($draw)
-                @if ($revealAt = $draw->collectiveRevealAt())
-                    <p class="text-center text-gray-700">Revelação coletiva em {{ $revealAt->format('d/m/Y H:i') }} ({{ $revealAt->getTimezone()->getName() }}).</p>
+        @if($draw)
+            @php
+                $revealAt = $draw->collectiveRevealAt();
+            @endphp
+            <p class="draw-notice">
+                <svg class="draw-icon" aria-hidden="true"><use href="#draw-calendar"/></svg>
+                @if($revealAt)
+                    <span>Revelação coletiva em <time datetime="{{ $revealAt->toIso8601String() }}">{{ $revealAt->format('d/m/Y H:i') }}</time> ({{ $revealAt->getTimezone()->getName() }}).</span>
                 @else
-                    <p class="text-center text-gray-700">A revelação coletiva ainda precisa ser agendada no grupo.</p>
+                    <span>A revelação coletiva ainda precisa ser agendada no grupo.</span>
                 @endif
-
-               {{-- Lista responsiva com Flexbox --}}
-                <div class="space-y-4 mt-4">
-                    @foreach($draw->assignments as $a)
-                        @php
-                            $gender = $a->giver->gender ?? null;
-                            $icon = $gender === 'F' ? '👩' : ($gender === 'M' ? '👨' : '👤');
-                            $revealedAt = $a->giver->first_revealed_at;
-                        @endphp
-
-                       <div class="participant-row bg-white shadow p-4 rounded-2xl">
-    
-                            <div class="participant-info">
-                                <span class="text-3xl">{{ $icon }}</span>
-                                <span class="text-xl font-bold text-gray-800">{{ $a->giver->name }}</span>
-                            </div>
-
-                            {{-- AÇÃO (revelou ou não) --}}
-                            <div>
-                                @if($revealedAt)
-                                    <div class="reveal-box">
-                                        <div class="reveal-badge">🔓 Já revelou!</div>
-                                        <span class="reveal-date">{{ $revealedAt->format('d/m/Y H:i') }}</span>
-                                        @can('manage', $group)
-                                            <a href="{{ route('participants.qr', [$group, $a->giver]) }}"
-                                               class="qr-btn">Convite</a>
-                                        @endcan
-                                    </div>
-                                    <label class="flex items-center gap-2 text-lg font-bold text-indigo-700">
-                                        <input type="checkbox" class="w-5 h-5" disabled @checked($a->giver->shared_gift_idea) />
-                                            🎀 Ideia de presente compartilhada
-                                    </label>
-
-                                    <label class="flex items-center gap-2 text-lg font-bold text-green-700 mt-3">
-                                        <input type="checkbox" class="w-5 h-5" disabled @checked($a->giver->bought_gift) />
-                                            🛒 Presente comprado
-                                    </label>
-
-                                @else
-                                    <p class="text-gray-600">Ainda não consultou o resultado</p>
-                                    @can('manage', $group)
-                                        <a href="{{ route('participants.qr', [$group, $a->giver]) }}"
-                                           class="qr-btn">Gerenciar convite</a>
-                                    @endcan
-                                @endif
-                            </div>
+            </p>
+            <ul class="draw-members" role="list">
+                @foreach($draw->assignments as $assignment)
+                    @php
+                        $participant = $assignment->giver;
+                        $revealedAt = $participant->first_revealed_at;
+                    @endphp
+                    <li class="draw-member">
+                        <div class="draw-member-profile">
+                            <span class="draw-avatar"><svg class="draw-icon" aria-hidden="true"><use href="#draw-person"/></svg></span>
+                            <strong>{{ $participant->name }}</strong>
                         </div>
-                    @endforeach
-                </div>
 
-                {{-- Informação do sorteio --}}
-                <div class="mt-8 text-center">
-                    <div class="inline-block bg-green-100 text-green-700 px-4 py-2 rounded-full text-sm font-semibold">
-                        ✅ Sorteio realizado em {{ ($draw->drawn_at ?? $draw->created_at)?->format('d/m/Y H:i') }}
-                    </div>
-                </div>
+                        <div class="draw-member-actions">
+                            @if($revealedAt)
+                                <span class="draw-pill draw-pill-success">
+                                    <svg class="draw-icon" aria-hidden="true"><use href="#draw-check"/></svg>
+                                    Consultou em <time datetime="{{ $revealedAt->toIso8601String() }}">{{ $revealedAt->format('d/m/Y H:i') }}</time>
+                                </span>
+                            @else
+                                <span class="draw-pill">
+                                    <svg class="draw-icon" aria-hidden="true"><use href="#draw-clock"/></svg>
+                                    Ainda não consultou o resultado
+                                </span>
+                            @endif
 
-            @else
+                            @can('manage', $group)
+                                <a href="{{ route('participants.qr', [$group, $participant]) }}" class="draw-button draw-button-outline"
+                                   aria-label="Gerenciar convite de {{ $participant->name }}">
+                                    <svg class="draw-icon" aria-hidden="true"><use href="#draw-mail"/></svg>
+                                    Gerenciar convite
+                                </a>
+                            @endcan
+                        </div>
 
-                <div class="text-center py-8">
-                    <p class="text-gray-600 text-lg">
-                        Nenhum sorteio foi realizado neste grupo.
-                    </p>
-                    @can('manage', $group)
-                    <a href="{{ route('groups.edit', $group) }}"
-                       class="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700">
-                        Gerenciar grupo e realizar sorteio
-                    </a>
-                    @endcan
-                </div>
-
-            @endif
-
-            {{-- Voltar --}}
-            <div class="mt-8 text-center">
+                        @if($revealedAt)
+                            <div class="draw-gift-status">
+                                <label><input type="checkbox" disabled @checked($participant->shared_gift_idea)> Ideia de presente compartilhada</label>
+                                <label><input type="checkbox" disabled @checked($participant->bought_gift)> Presente comprado</label>
+                            </div>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+        @else
+            <div class="draw-empty">
+                <p>Nenhum sorteio foi realizado neste grupo.</p>
                 @can('manage', $group)
-                    <a href="{{ route('groups.index', ['year' => $group->eventYear()], absolute: false) }}"
-                       class="inline-block bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-semibold">
-                        ← Voltar aos Grupos
-                    </a>
-                @else
-                    <a href="{{ route('amigo.dashboard', $group, absolute: false) }}"
-                       class="inline-block bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-semibold">
-                        ← Voltar ao dashboard
-                    </a>
+                    <a href="{{ route('groups.edit', $group) }}" class="draw-button draw-button-outline">Gerenciar grupo e realizar sorteio</a>
                 @endcan
             </div>
+        @endif
 
+        <div class="draw-summary">
+            @if($draw)
+                @php
+                    $drawnAt = $draw->drawn_at ?? $draw->created_at;
+                @endphp
+                <p class="draw-pill draw-pill-success">
+                    <svg class="draw-icon" aria-hidden="true"><use href="#draw-check"/></svg>
+                    <span>Sorteio realizado @if($drawnAt) em <time datetime="{{ $drawnAt->toIso8601String() }}">{{ $drawnAt->format('d/m/Y H:i') }}</time>@endif</span>
+                </p>
+            @endif
+            @can('manage', $group)
+                <a href="{{ route('groups.index', ['year' => $group->eventYear()], absolute: false) }}" class="draw-button draw-button-primary">
+                    <svg class="draw-icon" aria-hidden="true"><use href="#draw-back"/></svg>
+                    Voltar aos grupos
+                </a>
+            @else
+                <a href="{{ route('amigo.dashboard', $group, absolute: false) }}" class="draw-button draw-button-primary">
+                    <svg class="draw-icon" aria-hidden="true"><use href="#draw-back"/></svg>
+                    Voltar ao dashboard
+                </a>
+            @endcan
         </div>
-
-
-    </div>
+    </section>
 @endsection
