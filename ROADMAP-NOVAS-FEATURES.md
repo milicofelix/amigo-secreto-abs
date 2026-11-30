@@ -106,19 +106,19 @@ Commit sugerido — `git c "feat: registra e reprocessa avisos do sorteio"`
 **Objetivo**  
 Reduzir o trabalho do organizador e dar autonomia ao participante na lista de presentes.
 
-- [x] Permitir que a pessoa confirme ou recuse a participação. O organizador acompanha as respostas e apenas as participações elegíveis e confirmadas entram nos novos sorteios.
+- [x] Permitir que a pessoa confirme ou recuse a participação. O organizador pode registrar ou corrigir a resposta no painel do próprio grupo. A verificação e o sorteio exigem que todas as participações cadastradas estejam decididas e que os confirmados atendam ao requisito de identidade do grupo.
 - [x] Adicionar uma verificação de viabilidade antes da confirmação. Explicar conflitos de restrições sem mostrar ou gravar uma prévia dos pares.
 - [x] Permitir que cada participante sorteado atualize a própria lista de desejos. O amigo secreto vê a versão atual no portal.
 
-Antes do sorteio, o convite individual confirma a participação quando o titular conclui a verificação. O ingresso por link geral confirma após a aprovação do organizador. O titular pode mudar a resposta em **Meu Amigo Secreto** até a realização do sorteio. A migração mantém como confirmados os vínculos existentes e os cadastros legados que já podiam participar. Os novos cadastros começam pendentes. Se o sorteio for cancelado, os participantes podem mudar a resposta e o próximo sorteio verifica a lista atual.
+Antes do sorteio, o convite individual confirma uma participação que ainda está pendente quando o titular conclui a verificação. O ingresso por link geral confirma após a aprovação do organizador. Até a realização do sorteio, o titular pode mudar a resposta em **Meu Amigo Secreto** e o organizador pode registrar **Vai participar** ou **Não vai participar** na lista do grupo. A migração mantém como confirmados os vínculos existentes e os cadastros legados que já podiam participar. Os novos cadastros começam pendentes. Se o sorteio for cancelado, os participantes podem mudar a resposta e o próximo sorteio verifica a lista atual.
 
 **Critério de aceite**  
 O organizador identifica quem confirmou e recebe orientação para resolver restrições incompatíveis. O participante edita a própria lista, e a mudança aparece para seu presenteador sem alterar o resultado.
 
 **Teste manual no navegador**
 
-1. Em um grupo de teste, confirme três convites e mantenha um cadastro pendente. Entre com uma das contas confirmadas, clique em **Recusar participação** e confira se o painel mostra a recusa, a pendência e dois participantes elegíveis.
-2. Bloqueie um dos dois elegíveis de tirar o outro. Clique em **Verificar viabilidade** e confira quais restrições precisam de ajuste. Remova o bloqueio, verifique de novo e confirme o sorteio. O resultado deve incluir apenas os dois confirmados.
+1. Em um grupo de teste, confirme três convites e mantenha um cadastro pendente. Entre com uma das contas confirmadas e clique em **Recusar participação**. Com dois elegíveis e uma pendência, confira que **Verificar viabilidade** pede para resolver a pendência. Como organizador, marque a pessoa pendente como **Não vai participar** e salve.
+2. Bloqueie um dos dois elegíveis de tirar o outro. Clique em **Verificar viabilidade** e confira quais restrições precisam de ajuste. Remova o bloqueio, verifique de novo e confirme o sorteio. Confira que o resultado inclui os dois confirmados e que as decisões de participação ficam bloqueadas.
 3. Edite a lista de desejos de um participante em **Meu Amigo Secreto**. Abra a sessão do presenteador e confira a sugestão atualizada e o mesmo resultado.
 
 Commit sugerido — `git c "feat: adiciona confirmação, verificação de regras e lista de desejos"`

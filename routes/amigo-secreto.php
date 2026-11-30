@@ -38,6 +38,7 @@ Route::middleware(['auth', 'can:access-organizer', 'cache.headers:private;no_sto
         Route::post('participants/{participant}/qr', [ParticipantInvitationController::class, 'store'])->name('participants.invite.store');
         Route::delete('participants/{participant}/qr', [ParticipantInvitationController::class, 'destroy'])->name('participants.invite.destroy');
         Route::get('participants/{participant}/photo', [ParticipantController::class, 'photo'])->name('participants.photo');
+        Route::patch('participants/{participant}/participacao', [ParticipantStatusController::class, 'manageResponse'])->name('participants.respond');
         Route::post('ingresso', [GroupJoinController::class, 'store'])->name('groups.join.store');
         Route::delete('ingresso', [GroupJoinController::class, 'destroy'])->name('groups.join.destroy');
         Route::post('ingresso/{joinRequest}/aprovar', [GroupJoinController::class, 'approve'])->name('groups.join.approve');

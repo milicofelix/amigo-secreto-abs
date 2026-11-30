@@ -12,6 +12,21 @@ use Illuminate\Validation\ValidationException;
 
 class ParticipantStatusController extends Controller
 {
+    public function manageResponse(Request $request, Group $group, Participant $participant)
+    {
+        $data = $request->validate([
+            'response' => ['required', Rule::in([Participant::PARTICIPATION_CONFIRMED, Participant::PARTICIPATION_DECLINED])],
+        ], ['response.required' => 'Escolha se a pessoa vai participar.', 'response.in' => 'Escolha uma resposta de participação válida.']);
+
+        $group->modifyRoster(function (Group $locked) use ($participant, $data) {
+            $locked->participants()->findOrFail($participant->id)
+                ->forceFill(['participation_status' => $data['response']])->save();
+        });
+
+        return redirect()->to(route('groups.edit', $group).'#group-participants')
+            ->with('organizer_participation_status', "Participação de {$participant->name} atualizada.");
+    }
+
     public function respond(Request $request)
     {
         $participant = $request->attributes->get('pwa.participant');

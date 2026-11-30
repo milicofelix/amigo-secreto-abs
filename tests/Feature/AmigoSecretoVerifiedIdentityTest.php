@@ -191,7 +191,7 @@ class AmigoSecretoVerifiedIdentityTest extends TestCase
         $this->get(route('pwa.participant'))->assertSee('Acesso ao grupo confirmado.');
     }
 
-    public function test_draw_excludes_pending_and_declined_members_and_only_the_holder_can_edit_wishes(): void
+    public function test_draw_waits_for_participation_decisions_and_only_the_holder_can_edit_wishes(): void
     {
         $organizer = $this->signInOrganizer();
         $group = $this->ownedGroup(['name' => 'Grupo com adesão', 'collective_reveal_at' => now()->addDay(),
@@ -217,6 +217,16 @@ class AmigoSecretoVerifiedIdentityTest extends TestCase
             ->assertSee('Participação recusada')->assertSee('Participação pendente')->assertSee('2 participantes elegíveis');
 
         Queue::fake();
+        $decision = route('participants.respond', [$group, $pending]);
+        $this->postJson(route('draw.check', $group))->assertUnprocessable()
+            ->assertJsonPath('errors.draw.0', 'Há participações pendentes. Marque quem vai participar ou quem não vai participar na lista de participantes.');
+        $this->postJson(route('draw.store', $group))->assertUnprocessable()->assertJsonValidationErrors('draw');
+        $this->patch($decision, ['response' => 'confirmed'])->assertSessionHas('organizer_participation_status');
+        $this->assertSame(Participant::PARTICIPATION_CONFIRMED, $pending->fresh()->participation_status);
+        $this->postJson(route('draw.check', $group))->assertUnprocessable()
+            ->assertJsonPath('errors.draw.0', 'Há participantes confirmados com conta ainda não verificada. Peça que confirmem o contato pelo convite individual.');
+        $this->patch($decision, ['response' => 'declined'])->assertSessionHas('organizer_participation_status');
+
         $this->post(route('draw.check', $group))->assertSessionHas('draw_check_status');
         $this->assertDatabaseCount('as_draws', 0);
         $this->assertDatabaseCount('assignments', 0);
@@ -225,7 +235,8 @@ class AmigoSecretoVerifiedIdentityTest extends TestCase
         $draw = $group->draws()->active()->sole();
         $pairs = $draw->assignments()->orderBy('giver_id')->pluck('receiver_id', 'giver_id')->all();
         $this->assertSame([$ana->id => $bia->id, $bia->id => $ana->id], $pairs);
-        $this->assertSame(Participant::PARTICIPATION_PENDING, $pending->fresh()->participation_status);
+        $this->assertSame(Participant::PARTICIPATION_DECLINED, $pending->fresh()->participation_status);
+        $this->patchJson($decision, ['response' => 'confirmed'])->assertUnprocessable()->assertJsonValidationErrors('roster');
         $this->get(route('pwa.participant'))->assertSee('Você não está entre os participantes deste sorteio.');
         $this->patch($respond, ['participant_id' => $caio->id, 'response' => 'confirmed'])->assertSessionHasErrors('response');
 
@@ -242,7 +253,7 @@ class AmigoSecretoVerifiedIdentityTest extends TestCase
 
         $this->verifyLink($this->token('dani@example.test', $lateInvite))->assertRedirect(route('pwa.participant'));
         $this->get(route('pwa.participant'))->assertSee('Você não está entre os participantes deste sorteio.');
-        $this->assertSame(Participant::PARTICIPATION_PENDING, $pending->fresh()->participation_status);
+        $this->assertSame(Participant::PARTICIPATION_DECLINED, $pending->fresh()->participation_status);
     }
 
     private function verifyLink(string $token, ?string $name = null)

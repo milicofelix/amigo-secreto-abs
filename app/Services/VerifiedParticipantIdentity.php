@@ -175,7 +175,7 @@ class VerifiedParticipantIdentity
                     $this->reject('O convite está indisponível para esta conta. Confira o e-mail ou fale com o organizador.');
                 }
 
-                if (!$group->draws()->active()->exists()) {
+                if ($member->participation_status === Participant::PARTICIPATION_PENDING && !$group->draws()->active()->exists()) {
                     $member->participation_status = Participant::PARTICIPATION_CONFIRMED;
                 }
 
