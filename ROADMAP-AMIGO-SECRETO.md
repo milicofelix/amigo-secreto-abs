@@ -106,7 +106,7 @@ Commit sugerido — `git c "feat: unifica a revelação com convites privados"`
 - [x] Impedir alterações de participantes e restrições depois de confirmar. Garantir no banco um destinatário por participante e um participante por destinatário em cada sorteio.
 - [x] Definir a data e hora da revelação coletiva. Enviar notificações após a confirmação no banco e registrar os eventos de sorteio, cancelamento autorizado e notificações.
 
-Em **Grupos → Gerenciar → Revelação coletiva**, agende a data e hora no horário de Brasília. Sem horário explícito, vale a meia-noite da data do evento. Se o grupo também estiver sem data do evento, a revelação coletiva fica bloqueada até o agendamento. O resultado individual fica disponível pelo convite após confirmar o sorteio.
+Em **Grupos → Gerenciar → Revelação coletiva**, é possível agendar a data e hora. Em novos sorteios sem horário agendado, vale a meia-noite após o dia do evento, no fuso da aplicação. Se o grupo também estiver sem data do evento, a revelação coletiva fica bloqueada até o agendamento. O resultado individual fica disponível pelo convite após confirmar o sorteio.
 
 O criador pode cancelar um sorteio ativo antes da revelação coletiva, com motivo obrigatório. O cancelamento retira o resultado do portal, reinicia os estados de presente e libera a lista para ajustes e um novo sorteio. O histórico fica no painel do grupo e registra confirmações, cancelamentos e o processamento dos avisos. Grupos com histórico ficam protegidos contra exclusão.
 

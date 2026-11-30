@@ -134,6 +134,11 @@ class Group extends Model
             ?? ($this->event_date ? Carbon::parse($this->event_date)->startOfDay() : null);
     }
 
+    public function eventDayEndsAt(): ?CarbonInterface
+    {
+        return $this->event_date ? Carbon::parse($this->event_date, config('app.timezone'))->addDay()->startOfDay() : null;
+    }
+
     public function withDrawLock(Closure $operation): mixed
     {
         return DB::transaction(fn () => $operation(static::lockForUpdate()->findOrFail($this->id)));

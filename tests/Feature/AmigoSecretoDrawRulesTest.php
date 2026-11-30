@@ -64,6 +64,30 @@ class AmigoSecretoDrawRulesTest extends TestCase
         $this->delete(route('groups.destroy', $group))->assertSessionHasErrors('group');
     }
 
+    public function test_draw_can_run_without_a_schedule_and_reveals_collectively_after_the_event_day(): void
+    {
+        Queue::fake();
+        $this->signInOrganizer();
+        $this->travelTo(now()->startOfDay()->addHours(12));
+        $event = now()->addDay();
+        $group = $this->ownedGroup(['name' => 'Família', 'event_date' => $event->toDateString()]);
+        foreach (['Ana', 'Bia'] as $name) {
+            $group->participants()->forceCreate(['name' => $name, 'participation_status' => 'confirmed']);
+        }
+        $result = route('draw.show', $group);
+        $collective = route('dashboard.revealed-friends', $group);
+
+        $this->post(route('draw.store', $group))->assertRedirect($result);
+        $draw = $group->draws()->active()->sole();
+        $this->assertSame(2, $draw->assignments()->count());
+        $this->assertSame($event->copy()->addDay()->startOfDay()->timestamp, $draw->collectiveRevealAt()->timestamp);
+
+        $this->travelTo($event->copy()->endOfDay()->startOfSecond());
+        $this->get($collective)->assertRedirect($result);
+        $this->travel(1)->second();
+        $this->get($collective)->assertOk()->assertSee('Ana')->assertSee('Bia');
+    }
+
     public function test_collective_release_uses_the_scheduled_time_and_ignores_cancelled_pairs(): void
     {
         $owner = $this->signInOrganizer();
@@ -122,8 +146,6 @@ class AmigoSecretoDrawRulesTest extends TestCase
         $zone = 'America/Manaus';
         $data = ['collective_reveal_at' => $firstRelease->copy()->setTimezone($zone)->format('Y-m-d\TH:i')];
 
-        $this->post($store)->assertSessionHas('error');
-        $this->assertDatabaseCount('assignments', 0);
         $this->from($edit)->patch($schedule, $data)->assertSessionHasErrors('collective_reveal_timezone');
         $this->patch($schedule, $data + ['collective_reveal_timezone' => $zone])->assertSessionHasNoErrors();
         $this->post($store)->assertRedirect(route('draw.show', $group));

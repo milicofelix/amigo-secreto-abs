@@ -47,15 +47,12 @@ class AsDrawController extends Controller
                 $participants = $this->participantsReadyForDraw($locked)->keyBy('id');
                 $pairs = $matcher->match($participants, $locked->restrictions()->get());
 
-                $release = $locked->collectiveRevealAt();
-                if (!$locked->collective_reveal_timezone || !$locked->collective_reveal_at || !$release?->isFuture()) {
-                    throw ValidationException::withMessages(['draw' => 'Agende uma data, hora e fuso futuros para a revelação coletiva antes de sortear.']);
-                }
+                $release = $locked->collective_reveal_at ? $locked->collectiveRevealAt() : $locked->eventDayEndsAt();
 
                 $draw = $locked->draws()->create([
                     'drawn_at' => now(), 'status' => 'completed',
-                    'collective_reveal_at' => $locked->collective_reveal_at,
-                    'collective_reveal_timezone' => $locked->collective_reveal_timezone,
+                    'collective_reveal_at' => $release?->copy()->setTimezone(config('app.timezone')),
+                    'collective_reveal_timezone' => $release?->getTimezone()->getName(),
                 ]);
                 foreach ($pairs as $giver => $receiver) {
                     $assignment = $draw->assignments()->create(['giver_id' => $giver, 'receiver_id' => $receiver]);

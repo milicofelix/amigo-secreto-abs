@@ -264,8 +264,10 @@
         @endphp
         @if ($revealAt)
             <p class="mb-3">Agendada para {{ $revealAt->format('d/m/Y H:i') }} ({{ $revealAt->getTimezone()->getName() }}).</p>
+        @elseif ($group->event_date)
+            <p class="mb-3">Se nenhum horário for agendado, todos os pares serão liberados à meia-noite após o dia do evento.</p>
         @else
-            <p class="mb-3">Defina quando o organizador poderá ver todos os pares.</p>
+            <p class="mb-3">Você pode sortear agora. Defina um horário para liberar todos os pares.</p>
         @endif
         @if (!$hasCompletedDraw || !$revealAt)
             <form method="POST" action="{{ route('draw.schedule', $group) }}" class="flex flex-wrap items-end gap-3" data-track-changes>
