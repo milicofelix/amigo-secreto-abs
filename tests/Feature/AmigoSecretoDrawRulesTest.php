@@ -61,7 +61,15 @@ class AmigoSecretoDrawRulesTest extends TestCase
             'participant_id' => $ana->id, 'cannot_draw_id' => $caio->id,
         ])->assertSessionHasErrors('roster');
         $this->delete(route('restrictions.destroy', [$group, $group->restrictions()->sole()]))->assertSessionHasErrors('roster');
-        $this->delete(route('groups.destroy', $group))->assertSessionHasErrors('group');
+        $list = route('groups.index', ['year' => $group->eventYear()]);
+        $this->get($list)->assertOk()->assertSee('Excluir grupo')->assertSee(route('groups.destroy', $group));
+        $this->delete(route('groups.destroy', $group))->assertRedirect($list);
+        $this->assertModelMissing($group);
+        $this->assertDatabaseMissing('as_draws', ['id' => $draw->id]);
+        $this->assertDatabaseMissing('participants', ['group_id' => $group->id]);
+        $this->assertDatabaseMissing('restrictions', ['group_id' => $group->id]);
+        $this->assertDatabaseMissing('assignments', ['draw_id' => $draw->id]);
+        $this->assertDatabaseMissing('draw_pair_snapshots', ['draw_id' => $draw->id]);
     }
 
     public function test_draw_can_run_without_a_schedule_and_reveals_collectively_after_the_event_day(): void

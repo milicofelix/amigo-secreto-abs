@@ -23,6 +23,26 @@ cd /home/rico4167/domains/amigo-secreto.ricostyemagrecimento.com
 test -s public_html/build/manifest.json && ls -lh public_html/build/manifest.json public_html/build/assets/
 ```
 
+## Conferência do composer.lock — terminal da hospedagem
+
+```sh
+git status --short
+git diff -- composer.lock
+```
+
+## Guardar alteração local e restaurar o composer.lock versionado — terminal da hospedagem
+
+```sh
+git stash push -m "Backup do composer.lock de produção" -- composer.lock
+git status --short
+```
+
+## Instalação das dependências versionadas — terminal da hospedagem
+
+```sh
+composer install --no-dev --prefer-dist --optimize-autoloader
+```
+
 ## Configuração e filas — terminal da hospedagem
 
 ```sh
@@ -31,6 +51,12 @@ php artisan queue:restart
 php artisan migrate:status
 php artisan schedule:list
 php artisan queue:failed
+```
+
+## Identificar as contas dos grupos #1 e #4 — terminal da hospedagem
+
+```sh
+/usr/local/php83/bin/php artisan tinker --execute='dump(\App\Models\AmigoSecreto\Group::whereIn("id", [1, 4])->get(["id", "name", "user_id", "event_date"])->toArray()); dump(\App\Models\User::whereIn("id", [1, 2])->get(["id", "email", "is_organizer"])->toArray());'
 ```
 
 ## Caminhos para o cron — terminal da hospedagem
