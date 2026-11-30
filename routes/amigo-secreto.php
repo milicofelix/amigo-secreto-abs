@@ -15,6 +15,7 @@ use App\Http\Controllers\AmigoSecreto\ParticipantStatusController;
 use App\Http\Controllers\AmigoSecreto\RestrictionController;
 use App\Http\Controllers\AmigoSecreto\RevealController;
 use App\Http\Controllers\AmigoSecreto\SuperAdminGroupsController;
+use App\Http\Controllers\AmigoSecreto\SuperAdminOrganizerRequestsController;
 use App\Http\Middleware\VerifyPwaParticipant;
 use App\Http\Middleware\ViewAmigoSecretoGroup;
 use Illuminate\Support\Facades\Route;
@@ -24,6 +25,14 @@ Route::get('/', [DashboardController::class, 'home'])->middleware(VerifyPwaParti
 Route::get('super-admin/grupos', [SuperAdminGroupsController::class, 'index'])
     ->middleware(['auth', 'can:access-super-admin', 'cache.headers:private;no_store'])
     ->name('super-admin.groups');
+
+Route::prefix('super-admin/solicitacoes-organizador')->name('super-admin.organizer-requests.')
+    ->middleware(['auth', 'can:access-super-admin', 'cache.headers:private;no_store'])->group(function () {
+        Route::get('/', [SuperAdminOrganizerRequestsController::class, 'index'])->name('index');
+        Route::post('{application}/decisao', [SuperAdminOrganizerRequestsController::class, 'decide'])->name('decide');
+        Route::post('{application}/reenviar', [SuperAdminOrganizerRequestsController::class, 'resend'])
+            ->middleware('throttle:12,1')->name('resend');
+    });
 
 Route::middleware(['auth', 'can:access-organizer', 'cache.headers:private;no_store'])->group(function () {
     Route::resource('groups', GroupController::class)->only(['index', 'create', 'store']);

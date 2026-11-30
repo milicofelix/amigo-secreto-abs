@@ -74,6 +74,16 @@ crontab -l
 * * * * * cd /home/rico4167/domains/amigo-secreto.ricostyemagrecimento.com && /usr/bin/flock -n storage/framework/notification-worker.lock /usr/local/php83/bin/php artisan queue:work database --queue=emails,default --stop-when-empty --max-time=45 --timeout=60 >> storage/logs/queue-worker.log 2>&1
 ```
 
+## Verificar a cron das solicitações de organizador — terminal da hospedagem
+
+```sh
+cd /home/rico4167/domains/amigo-secreto.ricostyemagrecimento.com
+/usr/local/php83/bin/php artisan migrate:status
+/usr/local/php83/bin/php artisan schedule:list
+tail -n 50 storage/logs/scheduler.log storage/logs/queue-worker.log
+/usr/local/php83/bin/php artisan queue:failed
+```
+
 ## Teste de SMTP — terminal da hospedagem
 
 ```sh
@@ -96,6 +106,12 @@ docker compose ps
 docker compose logs --tail=100 app web
 docker compose exec app php artisan migrate:status
 docker compose exec app php artisan test
+```
+
+## Worker no Docker local — QUEUE_CONNECTION=database
+
+```sh
+docker compose exec -T app php artisan queue:work database --queue=emails --stop-when-empty --max-time=30 --timeout=30
 ```
 
 ## Logs do Laravel — na pasta do projeto

@@ -123,6 +123,10 @@ O organizador identifica quem confirmou e recebe orientação para resolver rest
 
 Commit sugerido — `git c "feat: adiciona confirmação, verificação de regras e lista de desejos"`
 
+## Próxima funcionalidade — Solicitação de conta de organizador
+
+O [roadmap de solicitação de conta de organizador](ROADMAP-SOLICITACAO-ORGANIZADOR.md) detalha a interface pública, a confirmação do e-mail, a aprovação exclusiva pelo Super Admin e a ativação da conta pelo navegador.
+
 ## Evoluções posteriores
 
 Reavaliar a autenticação por WhatsApp para participantes sem e-mail. O fluxo foi implementado com a API simulada e a opção fica desativada por padrão. Antes de desativá-la em um ambiente que já a utiliza, peça a quem entra só pelo celular que adicione um e-mail verificado em **Minha conta**.

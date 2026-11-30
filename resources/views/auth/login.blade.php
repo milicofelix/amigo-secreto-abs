@@ -26,5 +26,6 @@
             <a href="{{ route('password.request', absolute: false) }}" class="text-sm text-indigo-700 underline">Esqueci minha senha</a>
         </div>
     </form>
+    <p class="mt-5"><a href="{{ route('organizer-request.create', absolute: false) }}" class="text-sm font-semibold text-indigo-700 underline">Quero organizar um Amigo Secreto</a></p>
 </section>
 @endsection
