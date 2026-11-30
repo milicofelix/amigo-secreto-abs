@@ -26,7 +26,6 @@ class AmigoSecretoBackNavigationTest extends TestCase
         $pages = [
             [route('reveal.list', $group), $dashboard],
             [route('participants.qr', ['group' => $group, 'participant' => $participant->id]), route('groups.edit', $group, absolute: false)],
-            [route('dashboard.start-draw', $group), $dashboard],
             [$draw, $groups],
             [route('participants.edit', [$group, $participant]), route('groups.edit', $group, absolute: false)],
             [route('participants.create', $group), route('groups.edit', $group, absolute: false)],
@@ -41,6 +40,32 @@ class AmigoSecretoBackNavigationTest extends TestCase
                 ->assertDontSee('href="'.$script.'"', false);
             $this->get($destination)->assertOk();
         }
+    }
+
+    public function test_starter_wheel_opens_after_every_drawn_participant_has_checked_their_result(): void
+    {
+        $this->signInOrganizer();
+        $group = $this->ownedGroup(['name' => 'Grupo da roleta']);
+        $first = $group->participants()->forceCreate(['name' => 'Primeira pessoa', 'first_revealed_at' => now()]);
+        $second = $group->participants()->create(['name' => 'Segunda pessoa']);
+        $group->participants()->forceCreate(['name' => 'Pessoa que recusou', 'participation_status' => 'declined']);
+
+        $dashboard = route('amigo.dashboard', $group);
+        $wheel = route('dashboard.start-draw', $group);
+        $this->get($dashboard)->assertOk()->assertDontSee('Sortear quem começa');
+        $this->get($wheel)->assertRedirect($dashboard);
+
+        $draw = $group->draws()->create(['status' => 'completed', 'drawn_at' => now()]);
+        $draw->assignments()->create(['giver_id' => $first->id, 'receiver_id' => $second->id]);
+        $draw->assignments()->create(['giver_id' => $second->id, 'receiver_id' => $first->id]);
+        $this->get($dashboard)->assertOk()->assertDontSee('Sortear quem começa');
+        $this->get($wheel)->assertRedirect($dashboard);
+
+        $second->forceFill(['first_revealed_at' => now()])->save();
+        $this->get($dashboard)->assertOk()->assertSee('Sortear quem começa');
+        $this->withHeader('Referer', url('/service-worker.js'))->get($wheel)->assertOk()
+            ->assertSee('href="'.route('amigo.dashboard', $group, absolute: false).'"', false)
+            ->assertDontSee('Pessoa que recusou');
     }
 
     public function test_pix_back_link_returns_to_its_raffle_when_the_legacy_module_is_enabled(): void

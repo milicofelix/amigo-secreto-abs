@@ -164,13 +164,21 @@
             </a>
 
             @can('manage', $group)
-            <a href="{{ route('dashboard.start-draw', $group->id) }}"
-                class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-semibold">
-                🎉 Sortear quem começa
-            </a>
+                @if ($canDrawStarter)
+                    <a href="{{ route('dashboard.start-draw', $group->id) }}"
+                        class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-semibold">
+                        🎉 Sortear quem começa
+                    </a>
+                @endif
             @endcan
 
         </div>
+
+        @can('manage', $group)
+            @unless ($canDrawStarter)
+                <p class="mt-4 text-sm text-gray-600">A roleta é liberada depois que todos os participantes do sorteio consultarem seus resultados.</p>
+            @endunless
+        @endcan
 
         <p class="text-center text-sm text-gray-500 mt-6">
             💌 Dashboard atualizado automaticamente a cada revelação.

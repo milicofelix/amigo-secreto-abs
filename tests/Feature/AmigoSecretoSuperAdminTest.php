@@ -62,8 +62,8 @@ class AmigoSecretoSuperAdminTest extends TestCase
         $this->delete(route('groups.destroy', $owned))->assertForbidden();
         $this->assertEquals($organizer->id, $owned->fresh()->user_id);
 
-        $this->actingAs($organizer)->get(route('amigo.dashboard', $owned))->assertOk()->assertSee('Sortear quem começa');
-        $this->get(route('dashboard.start-draw', $owned))->assertOk();
+        $this->actingAs($organizer)->get(route('amigo.dashboard', $owned))->assertOk()->assertDontSee('Sortear quem começa');
+        $this->get(route('dashboard.start-draw', $owned))->assertRedirect(route('amigo.dashboard', $owned));
         $this->get(route('groups.show', $unassigned))->assertForbidden();
     }
 
