@@ -3,7 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\AmigoSecreto\Group;
+use App\Models\AmigoSecreto\Participant;
+use App\Models\AmigoSecreto\ParticipantIdentity;
 use App\Models\User;
+use App\Services\VerifiedParticipantIdentity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\HasOrganizerGroups;
 use Tests\TestCase;
@@ -59,6 +62,33 @@ class AmigoSecretoSuperAdminTest extends TestCase
             ->assertOk()->assertSee($undated->name);
         $this->get(route('super-admin.groups', ['creator' => 'unassigned', 'draw' => 'pending']))
             ->assertOk()->assertSee($unassigned->name)->assertDontSee($pending->name);
+    }
+
+    public function test_participant_access_preserves_the_organizer_and_distinguishes_namesakes(): void
+    {
+        $creator = $this->signInOrganizer();
+        $group = $this->ownedGroup(['name' => 'Grupo da conta criadora', 'event_date' => '2026-12-24']);
+        $admin = User::factory()->organizer()->create(['name' => $creator->name, 'is_super_admin' => true]);
+        $identity = ParticipantIdentity::create([
+            'email' => $admin->email,
+            'email_hash' => Participant::emailLookupHash($admin->email),
+            'verified_at' => now(),
+        ]);
+        $member = $group->participants()->forceCreate(['name' => 'Participante', 'identity_id' => $identity->id]);
+        $this->actingAs($admin);
+
+        $path = app(VerifiedParticipantIdentity::class)->issueLink($admin->email, null, null, null);
+        parse_str(parse_url($path, PHP_URL_FRAGMENT), $fragment);
+        $this->post(route('participant.identity.verify'), ['token' => $fragment['validar']])->assertRedirect();
+        $this->assertAuthenticatedAs($admin);
+        $this->get(route('pwa.participant'))->assertOk()->assertSee($member->name);
+        $this->get(route('groups.index', ['year' => 2026]))->assertOk()
+            ->assertSee('Conta de organização #'.$admin->id)->assertSee($admin->email)
+            ->assertSee('Nenhum grupo criado por esta conta em 2026.')->assertDontSee($group->name);
+        $this->get(route('super-admin.groups'))->assertOk()->assertSee($group->name)->assertSee('#'.$creator->id);
+        $this->get(route('groups.edit', $group))->assertForbidden();
+        $this->actingAs($creator)->get(route('groups.index', ['year' => 2026]))->assertOk()->assertSee($group->name);
+        $this->assertEquals($creator->id, $group->fresh()->user_id);
     }
 
     public function test_super_admin_role_is_managed_through_the_terminal_and_changes_landing(): void

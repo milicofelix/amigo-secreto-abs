@@ -69,7 +69,7 @@
                             <td class="p-3">{{ $listedGroup->eventYear() }}</td>
                             <td class="p-3">
                                 @if ($listedGroup->user)
-                                    {{ $listedGroup->user->name }}
+                                    {{ $listedGroup->user->name }} <span class="text-gray-500">#{{ $listedGroup->user->id }}</span>
                                 @else
                                     <span class="rounded bg-amber-100 px-2 py-1 text-amber-900">Sem vínculo</span>
                                 @endif

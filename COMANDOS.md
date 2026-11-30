@@ -44,8 +44,8 @@ crontab -l
 ## Fila e agendador automáticos — cron da hospedagem
 
 ```cron
-* * * * * cd /home/rico4167/domains/amigo-secreto.ricostyemagrecimento.com && /CAMINHO/DO/PHP artisan schedule:run >> storage/logs/scheduler.log 2>&1
-* * * * * cd /home/rico4167/domains/amigo-secreto.ricostyemagrecimento.com && /CAMINHO/DO/FLOCK -n storage/framework/notification-worker.lock /CAMINHO/DO/PHP artisan queue:work database --queue=emails,default --stop-when-empty --max-time=45 --timeout=60 >> storage/logs/queue-worker.log 2>&1
+* * * * * cd /home/rico4167/domains/amigo-secreto.ricostyemagrecimento.com && /usr/local/php83/bin/php artisan schedule:run >> storage/logs/scheduler.log 2>&1
+* * * * * cd /home/rico4167/domains/amigo-secreto.ricostyemagrecimento.com && /usr/bin/flock -n storage/framework/notification-worker.lock /usr/local/php83/bin/php artisan queue:work database --queue=emails,default --stop-when-empty --max-time=45 --timeout=60 >> storage/logs/queue-worker.log 2>&1
 ```
 
 ## Teste de SMTP — terminal da hospedagem

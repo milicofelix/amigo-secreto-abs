@@ -49,10 +49,10 @@ class AuthenticationTest extends TestCase
         $this->followingRedirects()->post('/login', [
             'email' => $user->email,
             'password' => 'password',
-        ])->assertOk()->assertSee('Nenhum grupo em '.now()->year.'.');
+        ])->assertOk()->assertSee('Nenhum grupo criado por esta conta em '.now()->year.'.');
 
         $this->get(route('groups.index', ['year' => now()->year - 1]))
-            ->assertOk()->assertSee('Nenhum grupo em '.(now()->year - 1).'.');
+            ->assertOk()->assertSee('Nenhum grupo criado por esta conta em '.(now()->year - 1).'.');
     }
 
     public function test_users_can_logout(): void
