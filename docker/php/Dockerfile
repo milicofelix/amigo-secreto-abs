@@ -10,7 +10,7 @@ RUN apk add --no-cache \
         oniguruma-dev \
         unzip \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install -j$(nproc) bcmath gd mbstring pdo_mysql zip \
+    && docker-php-ext-install -j$(nproc) bcmath gd mbstring pcntl pdo_mysql zip \
     && rm -rf /tmp/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
