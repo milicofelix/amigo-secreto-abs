@@ -18,10 +18,25 @@ class ParticipantStatusController extends Controller
             'response' => ['required', Rule::in([Participant::PARTICIPATION_CONFIRMED, Participant::PARTICIPATION_DECLINED])],
         ], ['response.required' => 'Escolha se a pessoa vai participar.', 'response.in' => 'Escolha uma resposta de participação válida.']);
 
-        $group->modifyRoster(function (Group $locked) use ($participant, $data) {
-            $locked->participants()->findOrFail($participant->id)
-                ->forceFill(['participation_status' => $data['response']])->save();
+        $result = $group->modifyRoster(function (Group $locked) use ($participant, $data, $request) {
+            $member = $locked->participants()->findOrFail($participant->id);
+            $member->forceFill(['participation_status' => $data['response']])->save();
+
+            return $request->expectsJson() ? [
+                'status' => $member->participation_status,
+                'label' => $member->participationLabel(),
+                'readiness' => $locked->drawReadiness(),
+            ] : null;
         });
+
+        if ($result !== null) {
+            return response()->json([
+                'status' => $result['status'],
+                'label' => $result['label'],
+                'draw_blocked' => $result['readiness']['drawBlocked'],
+                'draw_summary' => view('amigo-secreto.draws.readiness', $result['readiness'])->render(),
+            ]);
+        }
 
         return redirect()->to(route('groups.edit', $group).'#group-participants')
             ->with('organizer_participation_status', "Participação de {$participant->name} atualizada.");

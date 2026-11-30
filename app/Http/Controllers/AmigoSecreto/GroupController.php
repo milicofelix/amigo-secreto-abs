@@ -69,9 +69,6 @@ class GroupController extends Controller
         $group->load('participants.identity:id,email,phone');
         $activeDraw = $group->draws()->active()->latest('id')->first();
         $hasCompletedDraw = $activeDraw !== null;
-        $eligibleCount = $group->eligibleParticipants()->count();
-        $pendingCount = $group->pendingParticipants()->count();
-        $awaitingIdentityCount = $group->confirmedParticipants()->count() - $eligibleCount;
         $drawHistory = $group->draws()->where('status', 'completed')->withCount('pairSnapshots')
             ->latest('id')->simplePaginate(8, pageName: 'sorteios');
         $notificationCounts = DrawNotification::whereIn('draw_id', $drawHistory->getCollection()->modelKeys())
@@ -84,8 +81,9 @@ class GroupController extends Controller
             ? $group->joinRequests()->where('status', 'pending')->with('identity:id,email,phone')->get()
             : null;
 
-        return view('amigo-secreto.groups.edit', compact('group', 'activeDraw', 'hasCompletedDraw', 'eligibleCount',
-            'pendingCount', 'awaitingIdentityCount', 'history', 'drawHistory', 'joinRequests', 'notificationCounts'));
+        return view('amigo-secreto.groups.edit', compact(
+            'group', 'activeDraw', 'hasCompletedDraw', 'history', 'drawHistory', 'joinRequests', 'notificationCounts',
+        ) + $group->drawReadiness());
     }
 
     /**

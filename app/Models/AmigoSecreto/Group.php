@@ -106,6 +106,16 @@ class Group extends Model
         });
     }
 
+    public function drawReadiness(): array
+    {
+        $eligibleCount = $this->eligibleParticipants()->count();
+        $pendingCount = $this->pendingParticipants()->count();
+        $awaitingIdentityCount = $this->confirmedParticipants()->count() - $eligibleCount;
+        $drawBlocked = $pendingCount > 0 || $awaitingIdentityCount > 0 || $eligibleCount < 2;
+
+        return compact('eligibleCount', 'pendingCount', 'awaitingIdentityCount', 'drawBlocked');
+    }
+
     // 🔹 Um grupo pode ter várias restrições
     public function restrictions()
     {

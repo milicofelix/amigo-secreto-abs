@@ -6,6 +6,7 @@
     @push('head')
         <script src="{{ asset('draw-progress.js') }}?v=1" defer></script>
         <script src="{{ asset('draw-check.js') }}?v=1" defer></script>
+        <script src="{{ asset('participant-response.js') }}?v=1" defer></script>
     @endpush
 @endunless
 
@@ -93,9 +94,9 @@
                             @elseif ($group->participant_identity_required_at || $p->expected_identity_hash || $p->expected_identity_phone_hash)
                                 <small class="block text-gray-600">{{ $p->hasActiveInvite() ? 'Aguardando confirmação do contato' : 'Aguardando convite individual' }}</small>
                             @endif
-                            <small class="block {{ $p->participation_status === \App\Models\AmigoSecreto\Participant::PARTICIPATION_CONFIRMED ? 'text-green-700' : 'text-gray-600' }}">{{ $p->participationLabel() }}</small>
+                            <small data-participation-label class="block {{ $p->participation_status === \App\Models\AmigoSecreto\Participant::PARTICIPATION_CONFIRMED ? 'text-green-700' : 'text-gray-600' }}">{{ $p->participationLabel() }}</small>
                             @unless ($hasCompletedDraw)
-                                <form method="POST" action="{{ route('participants.respond', [$group, $p], absolute: false) }}" class="as-participation-form as-field" data-track-changes>
+                                <form method="POST" action="{{ route('participants.respond', [$group, $p], absolute: false) }}" class="as-participation-form as-field" data-participation-response>
                                     @csrf @method('PATCH')
                                     <select name="response" aria-label="Participação de {{ $p->name }}" required>
                                         <option value="" disabled @selected($p->participation_status === \App\Models\AmigoSecreto\Participant::PARTICIPATION_PENDING)>Pendente</option>
@@ -104,6 +105,7 @@
                                     </select>
                                     <button type="submit" class="as-button as-button-secondary" aria-label="Salvar participação de {{ $p->name }}">Salvar</button>
                                 </form>
+                                <small class="block" data-participation-feedback role="status" aria-atomic="true"></small>
                             @endunless
                         </td>
                         <td data-label="E-mail" class="p-2 border">{{ $p->masked_email }}</td>
@@ -303,19 +305,14 @@
                 👁️ Ver Resultado do Sorteio
             </a>
         @else
-            <p class="mb-3">{{ $eligibleCount }} {{ $eligibleCount === 1 ? 'participante elegível' : 'participantes elegíveis' }} com presença confirmada.</p>
-            @if ($pendingCount)
-                <p class="mb-3 as-field-error">{{ $pendingCount }} {{ $pendingCount === 1 ? 'participação pendente' : 'participações pendentes' }}. Resolva na <a href="#group-participants" class="underline">lista de participantes</a> antes de sortear.</p>
-            @elseif ($awaitingIdentityCount > 0)
-                <p class="mb-3 as-field-error">Participantes confirmados ainda precisam verificar o contato pelo convite individual.</p>
-            @elseif ($eligibleCount < 2)
-                <p class="mb-3 as-field-error">São necessários pelo menos dois participantes elegíveis com presença confirmada.</p>
-            @endif
+            <div id="draw-readiness">
+                @include('amigo-secreto.draws.readiness')
+            </div>
             @if (session('draw_check_status'))
-                <p class="mb-3 text-green-700" role="status">{{ session('draw_check_status') }}</p>
+                <p class="mb-3 text-green-700" role="status" data-draw-check-feedback>{{ session('draw_check_status') }}</p>
             @endif
             @if (session('draw_check_error'))
-                <p class="mb-3 text-red-700" role="alert">{{ session('draw_check_error') }}</p>
+                <p class="mb-3 text-red-700" role="alert" data-draw-check-feedback>{{ session('draw_check_error') }}</p>
             @endif
             <form id="draw-check" method="POST" action="{{ route('draw.check', $group, absolute: false) }}" class="mb-3">
                 @csrf
@@ -324,7 +321,7 @@
             @include('amigo-secreto.draws.check')
             <form id="draw-submit" action="{{ route('draw.store', $group, absolute: false) }}" method="POST">
                 @csrf
-                <button type="submit" class="bg-blue-600 text-white px-6 py-3 rounded text-lg w-full md:w-auto" @disabled($pendingCount || $awaitingIdentityCount > 0 || $eligibleCount < 2)>
+                <button type="submit" class="bg-blue-600 text-white px-6 py-3 rounded text-lg w-full md:w-auto" @disabled($drawBlocked)>
                     Sortear Amigo Secreto
                 </button>
             </form>
