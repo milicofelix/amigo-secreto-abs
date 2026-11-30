@@ -51,9 +51,13 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('push', (event) => {
     let tag = 'amigo-secreto-sorteio';
+    let body = 'O sorteio foi realizado. Abra o app para consultar seu resultado.';
     try {
         const payload = event.data?.json();
-        if (/^sorteio-\d+$/.test(payload?.tag)) {
+        if (payload?.type === 'chat') {
+            tag = 'amigo-secreto-chat';
+            body = 'Você recebeu uma mensagem no Amigo Secreto';
+        } else if (/^sorteio-\d+$/.test(payload?.tag)) {
             tag = payload.tag;
         }
     } catch {
@@ -61,7 +65,7 @@ self.addEventListener('push', (event) => {
     }
 
     event.waitUntil(self.registration.showNotification('Amigo Secreto ABS', {
-        body: 'O sorteio foi realizado. Abra o app para consultar seu resultado.',
+        body,
         icon: OFFLINE_ICON,
         tag,
     }));

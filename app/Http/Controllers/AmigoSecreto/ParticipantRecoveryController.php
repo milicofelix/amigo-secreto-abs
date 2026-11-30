@@ -4,6 +4,7 @@ namespace App\Http\Controllers\AmigoSecreto;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\SendParticipantRecovery;
+use App\Jobs\SendParticipantIdentityLink;
 use App\Models\AmigoSecreto\Participant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -15,17 +16,27 @@ class ParticipantRecoveryController extends Controller
     {
         $data = $request->validate(['email' => ['required', 'email', 'max:255']]);
         $email = trim($data['email']);
+        $response = redirect()->route('pwa.participant')->withInput(['email' => $email]);
+        if (!SendParticipantIdentityLink::mailIsAvailable()) {
+            return $response->withErrors(['email' => 'O envio de e-mail está indisponível. Tente novamente mais tarde.']);
+        }
 
-        RateLimiter::attempt('participant-recovery:'.Participant::emailLookupHash($email), 3, function () use ($email) {
+        $result = RateLimiter::attempt('participant-recovery:'.Participant::emailLookupHash($email), 3, function () use ($email) {
             try {
                 SendParticipantRecovery::dispatch($email);
             } catch (\Throwable) {
                 Log::warning('Falha ao iniciar a recuperação de acesso do participante.');
             }
         }, 900);
+        if ($result === false) {
+            return $response->withErrors(['email' => 'O limite de solicitações foi atingido. Aguarde até 15 minutos e tente novamente.']);
+        }
 
-        return redirect()->route('pwa.participant')->with('recovery_status',
-            'Se houver um convite associado a esse e-mail, você receberá um link de acesso. Você também pode pedir o link ao organizador.'
-        );
+        $status = 'Se houver acesso associado a esse e-mail, você receberá a mensagem «Recupere seu acesso ao Amigo Secreto». Confira a caixa de entrada e o spam.';
+        if (app()->isLocal() && SendParticipantIdentityLink::mailTransport() === 'log') {
+            $status = 'Neste ambiente local, o link elegível fica em storage/logs/laravel.log. Procure por «Recupere seu acesso ao Amigo Secreto» e confira o destinatário.';
+        }
+
+        return $response->with('recovery_status', $status);
     }
 }

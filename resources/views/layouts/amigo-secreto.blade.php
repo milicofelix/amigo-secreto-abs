@@ -24,9 +24,10 @@
 
     {{-- CSS próprio (sempre atualizado no mobile) --}}
     <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ time() }}">
+    @stack('head')
 </head>
 
-<body class="bg-gray-100 text-gray-900 min-h-screen flex flex-col">
+<body class="bg-gray-100 text-gray-900 min-h-screen flex flex-col @yield('layout-class')">
 
     {{-- NAVBAR SUPERIOR --}}
     <nav class="bg-indigo-600 text-white shadow relative"> {{-- ✅ (AQUI) adicionei relative no nav para reforçar o contexto do absolute --}}
@@ -37,13 +38,17 @@
             {{-- LOGO (opcional) --}}
             <a href="{{ route('home') }}"
             class="text-lg font-bold hover:text-yellow-300 flex items-center gap-2">
-                <img src="{{ asset('images/pwa-icon-180.png') }}"
-                    class="w-7 h-7 rounded" alt="">
-                Amigo Secreto
+                @hasSection('layout-logo')
+                    @yield('layout-logo')
+                @else
+                    <img src="{{ asset('images/pwa-icon-180.png') }}" class="w-7 h-7 rounded" alt="">
+                @endif
+                @yield('layout-brand', 'Amigo Secreto')
             </a>
 
             {{-- MENU --}}
             <div class="flex flex-wrap items-center gap-4 text-sm font-semibold">
+                @yield('layout-role')
 
                 @can('access-organizer')
                 {{-- Trocar grupo --}}
@@ -144,15 +149,13 @@
                 <form method="GET"
                       action="{{ route(request()->routeIs('groups.index') ? 'groups.index' : 'dashboard.select') }}"
                       class="mb-6 flex flex-wrap items-center justify-end gap-2">
-                    <label for="group-year" class="font-semibold">Ano</label>
-                    <select id="group-year" name="year" class="rounded border border-gray-300 bg-white px-3 py-2">
+                    <label for="group-year" class="font-semibold">Filtrar grupos por ano</label>
+                    <select id="group-year" name="year" onchange="this.form.requestSubmit()"
+                            class="rounded border border-gray-300 bg-white px-3 py-2">
                         @foreach ($availableYears as $year)
                             <option value="{{ $year }}" @selected($year === $selectedYear)>{{ $year }}</option>
                         @endforeach
                     </select>
-                    <button type="submit" class="rounded bg-indigo-600 px-3 py-2 text-white hover:bg-indigo-700">
-                        Ver grupos
-                    </button>
                 </form>
             @endif
 

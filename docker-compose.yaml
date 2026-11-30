@@ -8,6 +8,7 @@ services:
     working_dir: /var/www/app
     volumes:
       - ./:/var/www/app
+      - node_modules:/var/www/app/node_modules
     networks:
       - shared
     restart: unless-stopped
@@ -25,6 +26,9 @@ services:
     networks:
       - shared
     restart: unless-stopped
+
+volumes:
+  node_modules:
 
 networks:
   shared:

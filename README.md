@@ -8,7 +8,7 @@ Aplicação Laravel com as rotas organizadas por funcionalidade:
 
 ## Ambiente Docker
 
-O projeto sobe somente PHP-FPM e Nginx. O MySQL continua no container externo
+O projeto sobe PHP-FPM com Node.js e npm no serviço `app`, além do Nginx. O MySQL continua no container externo
 `infra-mysql-1`, acessível pela rede Docker externa `shared_net`.
 
 ```bash
@@ -21,6 +21,15 @@ docker compose exec app php artisan storage:link
 A aplicação fica disponível em <http://localhost:8085>.
 O document root do Nginx e a saída do Vite usam `public_html/`. O disco Laravel
 `public` continua gravando em `storage/app/public`, servido pela URL `/storage`.
+
+Depois de recriar o serviço `app`, instale as dependências JavaScript na primeira
+execução ou quando o `package-lock.json` mudar. O Docker mantém `node_modules` em
+um volume próprio e grava o build em `public_html/build/` na pasta do projeto.
+
+```bash
+docker compose exec -T app npm ci
+docker compose exec -T app npm run build
+```
 
 Se o ambiente ainda não tiver a rede compartilhada, crie-a antes de subir os
 serviços com `docker network create shared_net`. As credenciais de exemplo em
@@ -38,6 +47,35 @@ primeira conta de organizador, vincular grupos antigos e testar o isolamento.
 5. Em homologação, confirme `/up` e `/manifest.webmanifest` com HTTP 200, `/rifas` com HTTP 404 e o roteiro da [Fase 5](ROADMAP-AMIGO-SECRETO.md#fase-5-validação-e-preparação-da-publicação), incluindo a entrega de push nos aparelhos.
 
 Para uma instalação que ainda utiliza Rifas e PIX, defina `AMIGO_SECRETO_RIFAS_ENABLED=true` e reconstrua o cache de configuração. O ajuste atua nas rotas e preserva as tabelas e os registros.
+
+### Filas e retomada dos avisos
+
+Em produção, use `QUEUE_CONNECTION=database`, um transporte de e-mail real e a URL pública em HTTPS. O histórico de cada grupo mostra os avisos pendentes, aceitos pelo transporte, descartados e com falha. A aceitação pelo transporte indica que ele recebeu a mensagem para entrega. No ambiente local, `MAIL_MAILER=log` grava a mensagem no log do Laravel.
+
+Com supervisor de processos, mantenha um worker que consuma `emails` e `default` e execute `php artisan schedule:run` a cada minuto. Em hospedagem compartilhada com cron e `flock`, use as duas entradas abaixo. Substitua a pasta e o binário PHP pelos da hospedagem. Mantenha os logs e o arquivo de lock fora de `public_html/`.
+
+```cron
+* * * * * cd /caminho/do/projeto && /caminho/do/php artisan schedule:run >> storage/logs/scheduler.log 2>&1
+* * * * * cd /caminho/do/projeto && flock -n storage/framework/notification-worker.lock /caminho/do/php artisan queue:work database --queue=emails,default --stop-when-empty --max-time=45 --timeout=60 >> storage/logs/queue-worker.log 2>&1
+```
+
+Antes de ativar em produção, confirme no painel quais processos e comandos o plano permite, se o PHP CLI tem `pcntl` e como consultar o status do cron. Use `DB_QUEUE_RETRY_AFTER` maior que `--timeout` (o padrão é 90 segundos). Quando houver falhas, confira o histórico do grupo e `php artisan queue:failed`. Depois de corrigir a causa, use o número do sorteio mostrado no histórico para reabrir os avisos com falha.
+
+```bash
+php artisan amigo-secreto:notificacoes --draw=ID_DO_SORTEIO --retry-failed
+```
+
+O comando sem `--retry-failed` retoma pendências e retentativas já vencidas. Registros aceitos e descartados ficam fora do reenvio. Uma interrupção entre a aceitação no provedor e a gravação do status pode exigir conferência no provedor antes da retomada. Inscrições push anteriores à migração precisam ser reativadas pelo titular em cada dispositivo.
+
+### Chat anônimo
+
+O chat aparece em **Meu Amigo Secreto** enquanto o sorteio estiver ativo, até a revelação coletiva. As duas pessoas do par precisam de contas verificadas. A conversa usa os papéis **Quem eu tirei** e **Quem me tirou**. O organizador só consegue conversar se também fizer parte do par pelo acesso de participante.
+
+Para homologar antes de liberar, defina `AMIGO_SECRETO_CHAT_GROUP_ID` com o ID de um grupo de teste e mantenha `AMIGO_SECRETO_CHAT_PUSH_ENABLED=false`. Com as migrações aplicadas e a fila `default`, o agendador e o Web Push já validados nesse ambiente, habilite os avisos para o piloto. Atualize o cache de configuração e reinicie os workers a cada alteração dessas opções. Deixe o ID em branco para liberar o chat a todos os grupos elegíveis ou use `AMIGO_SECRETO_CHAT_ENABLED=false` para desativar o acesso ao chat.
+
+Os avisos aguardam pelo menos um minuto para agrupar mensagens próximas. O conteúdo fica no portal quando a fila está indisponível ou o provedor recusa um aviso. O agendador também aplica diariamente a retenção de `AMIGO_SECRETO_CHAT_RETENTION_DAYS` dias após o cancelamento ou a revelação coletiva. O padrão é 30 dias. Confira o [roteiro manual de homologação](ROADMAP-CHAT-ANONIMO.md).
+
+Para os artefatos de publicação, copie os arquivos da aplicação e os assets de `public_html/build`. Mantenha `.env`, backups e dumps do banco, registros do sorteio, chaves, logs e os arquivos gerados de sessão e cache exclusivamente no servidor ou no armazenamento privado previsto para eles.
 
 ---
 

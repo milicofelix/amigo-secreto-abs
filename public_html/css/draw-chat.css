@@ -1,0 +1,13 @@
+.draw-chat h1 { margin-top: .65rem; }
+.draw-chat [hidden] { display: none; }
+.chat-help { margin-block: .5rem 1rem; color: #4b5563; }
+.chat-history { margin-block: 1rem; padding: .75rem; max-height: 42vh; min-height: 7rem; overflow-y: auto; overscroll-behavior: contain; border-radius: .8rem; background: #f7f4fd; }
+.chat-history > button:not([hidden]) { display: block; margin: 0 auto .65rem; }
+.chat-history ol { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.chat-message { width: fit-content; max-width: 88%; padding: .55rem .7rem; border: 1px solid #e6ddf8; border-radius: .75rem; background: #fff; overflow-wrap: anywhere; }
+.chat-message-mine { justify-self: end; background: #ede6fc; }
+.chat-message small { color: #554769; }
+.chat-message p { margin: .15rem 0 0; white-space: pre-wrap; }
+.chat-status:empty { margin: 0; }
+.chat-status { color: #4b366c; }
+.draw-chat :is(a, button, textarea):focus-visible { outline: 3px solid #8054c8; outline-offset: 2px; }

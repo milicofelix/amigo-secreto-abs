@@ -7,6 +7,7 @@ use App\Models\AmigoSecreto\Group;
 use App\Models\AmigoSecreto\Participant;
 use App\Models\AmigoSecreto\ParticipantPushSubscription;
 use App\Models\User;
+use App\Services\DrawNotificationDelivery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Minishlink\WebPush\MessageSentReport;
@@ -61,6 +62,7 @@ class AmigoSecretoPwaTest extends TestCase
             ->assertUnprocessable();
         $this->postJson(route('pwa.push.subscribe'), $subscription)->assertNoContent();
         $this->postJson(route('pwa.push.subscribe'), $subscription)->assertNoContent();
+        $this->postJson(route('pwa.push.status'), $subscription)->assertJsonPath('active', true);
         $this->assertDatabaseCount('participant_push_subscriptions', 1);
         $this->assertSame($participant->id, ParticipantPushSubscription::first()->participant_id);
 
@@ -90,6 +92,9 @@ class AmigoSecretoPwaTest extends TestCase
                 'participant_id' => $participant->id,
                 'endpoint_hash' => hash('sha256', $subscription['endpoint']),
                 'subscription' => $subscription,
+                'device_hash' => hash('sha256', $device),
+                'access_scope' => $participant->inviteScope(),
+                'access_expires_at' => $participant->invite_expires_at,
             ]);
         }
 
@@ -104,20 +109,39 @@ class AmigoSecretoPwaTest extends TestCase
         )->andReturn($valid, $expired);
         $job = Mockery::mock(SendDrawWebPush::class, [$draw->id])->makePartial()->shouldAllowMockingProtectedMethods();
         $job->shouldReceive('webPush')->andReturn($push);
-        $job->handle();
-        $job->handle();
+        $delivery = app(DrawNotificationDelivery::class);
+        $delivery->register($draw);
+        $job->handle($delivery);
+        $job->handle($delivery);
 
         $this->assertDatabaseCount('participant_push_subscriptions', 1);
         $this->assertSame($draw->id, ParticipantPushSubscription::first()->last_notified_draw_id);
         $this->assertSame(['push_sent', 'push_expired'], $draw->events()->orderBy('id')->pluck('type')->all());
     }
 
+    public function test_signing_out_revokes_only_the_current_browser(): void
+    {
+        [, $participant] = $this->group();
+        $this->enablePush();
+        $first = $this->subscription('first');
+        $second = $this->subscription('second');
+        $this->post(route('pwa.participant.verify'), ['code' => self::CODE])->assertRedirect();
+        $this->withSession(['participant_push_device' => 'first-browser'])->postJson(route('pwa.push.subscribe'), $first)->assertNoContent();
+        $this->withSession(['participant_push_device' => 'second-browser'])->postJson(route('pwa.push.subscribe'), $second)->assertNoContent();
+        $this->postJson(route('pwa.push.status'), $first)->assertJsonPath('active', false);
+        $this->post(route('pwa.participant.logout'))->assertRedirect();
+
+        $remaining = ParticipantPushSubscription::sole();
+        $this->assertSame(hash('sha256', 'first-browser'), $remaining->device_hash);
+        $this->assertTrue($remaining->matchesAccess($participant));
+    }
+
     private function group(): array
     {
-        $group = Group::create(['name' => 'Grupo de teste', 'event_date' => now()->addWeek()->toDateString()]);
-        $participant = $group->participants()->create(['name' => 'Participante A']);
+        $group = Group::create(['name' => 'Grupo de teste', 'event_date' => now()->addWeek()->toDateString(), 'collective_reveal_at' => now()->addWeek(), 'collective_reveal_timezone' => config('app.timezone')]);
+        $participant = $group->participants()->forceCreate(['name' => 'Participante A', 'participation_status' => 'confirmed']);
         $participant->forceFill(['pwa_access_hash' => hash('sha256', self::CODE), 'invite_expires_at' => now()->addMonth()])->save();
-        $other = $group->participants()->create(['name' => 'Participante B']);
+        $other = $group->participants()->forceCreate(['name' => 'Participante B', 'participation_status' => 'confirmed']);
 
         return [$group, $participant, $other];
     }

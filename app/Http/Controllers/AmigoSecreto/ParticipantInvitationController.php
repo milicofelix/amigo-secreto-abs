@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\AmigoSecreto\Group;
 use App\Models\AmigoSecreto\Participant;
 use App\Services\ParticipantInvitation;
+use App\Services\ParticipantPhone;
+use App\Services\ParticipantWhatsApp;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\PngWriter;
 
@@ -13,17 +15,30 @@ class ParticipantInvitationController extends Controller
 {
     public function show(Group $group, Participant $participant)
     {
-        $code = $participant->hasActiveInvite() ? $participant->invite_code : null;
-        $url = $code ? route('pwa.participant').'#convite='.$code : null;
+        $verified = $participant->requiresVerifiedIdentity();
+        $requiresEmail = $verified && !$participant->identity_id && !ParticipantWhatsApp::enabled();
+        $needsReplacement = $verified && !$participant->identity_id && $participant->hasActiveInvite()
+            && !$participant->invite_identity_hash && ($requiresEmail || !$participant->invite_identity_phone_hash);
+        $code = !$participant->identity_id && !$needsReplacement && $participant->hasActiveInvite() ? $participant->invite_code : null;
+        $url = $code ? ($verified ? route('participant.identity').'#ingresso=' : route('pwa.participant').'#convite=').$code : null;
         $qr = $url ? (new PngWriter())->write(QrCode::create($url)->setSize(430)->setMargin(20))->getDataUri() : null;
+        $phone = $url && $verified && $participant->invite_identity_hash ? ParticipantPhone::normalize($participant->whatsapp) : null;
+        $whatsAppShareUrl = $phone ? 'https://wa.me/'.$phone.'?text='.rawurlencode(
+            "Olá, {$participant->name}! Você recebeu um convite para o Amigo Secreto do grupo {$group->name}.\n\nAbra o link e confirme seu e-mail cadastrado para participar. Código de ingresso: {$code}\n{$url}"
+        ) : null;
 
-        return response()->view('amigo-secreto.participants.qr-premium', compact('group', 'participant', 'code', 'url', 'qr'))
+        return response()->view('amigo-secreto.participants.qr-premium', compact(
+            'group', 'participant', 'verified', 'requiresEmail', 'needsReplacement', 'code', 'url', 'qr', 'whatsAppShareUrl'
+        ))->header('Cache-Control', 'private, no-store')
             ->header('Referrer-Policy', 'no-referrer');
     }
 
     public function store(Group $group, Participant $participant, ParticipantInvitation $invitations)
     {
-        $invitations->issue($participant, replace: true);
+        if (!$invitations->issue($participant, replace: true)) {
+            return redirect()->route('participants.qr', [$group, $participant])
+                ->with('invite_status', 'A conta desta participação já foi confirmada.');
+        }
 
         return redirect()->route('participants.qr', [$group, $participant])
             ->with('invite_status', 'Convite pronto. Você pode voltar a esta tela para copiar o link.');

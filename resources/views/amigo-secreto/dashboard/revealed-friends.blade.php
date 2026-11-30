@@ -28,13 +28,13 @@
                     class="w-10 h-10 rounded-full bg-indigo-100
                            flex items-center justify-center
                            font-bold text-indigo-700">
-                    {{ mb_substr($row->quem_tirou, 0, 1) }}
+                    {{ mb_substr($row->giver_name, 0, 1) }}
                 </div>
 
                 <div class="truncate">
                     <div class="text-sm text-gray-500">Quem tirou</div>
                     <div class="font-semibold text-gray-800 truncate">
-                        {{ $row->quem_tirou }}
+                        {{ $row->giver_name }}
                     </div>
                 </div>
             </div>
@@ -50,13 +50,13 @@
                     class="w-10 h-10 rounded-full bg-green-100
                            flex items-center justify-center
                            font-bold text-green-700">
-                    {{ mb_substr($row->quem_foi_tirado, 0, 1) }}
+                    {{ mb_substr($row->receiver_name, 0, 1) }}
                 </div>
 
                 <div class="truncate text-right">
                     <div class="text-sm text-gray-500">Quem foi tirado</div>
                     <div class="font-semibold text-gray-800 truncate">
-                        {{ $row->quem_foi_tirado }}
+                        {{ $row->receiver_name }}
                     </div>
                 </div>
             </div>

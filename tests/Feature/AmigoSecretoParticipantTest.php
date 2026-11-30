@@ -53,6 +53,6 @@ class AmigoSecretoParticipantTest extends TestCase
             ->assertSee('value="Ana"', false)
             ->assertSee('value="ana@example.test"', false)
             ->assertSee('value="(11) 91234-5678"', false)
-            ->assertSee('value="Livro de receitas"', false);
+            ->assertSee('Livro de receitas</textarea>', false);
     }
 }

@@ -11,8 +11,10 @@
         if (session) session.hidden = true;
 
         const input = document.getElementById('participant-code');
+        const invite = document.getElementById('participant-invite');
         const code = fragment.get('convite');
         if (input && /^(?:[A-Za-z0-9]{24}|[A-Za-z0-9]{48})$/.test(code)) {
+            if (invite) invite.open = true;
             input.value = code;
         }
         return true;
@@ -24,7 +26,7 @@
     });
     if (showInviteFromLink() || !panel) return;
 
-    const { participant, drawId, csrf, inviteScope, statusUrl, pushUrl, pushKey } = panel.dataset;
+    const { participant, drawId, csrf, inviteScope, statusUrl, pushUrl, pushStatusUrl, pushKey } = panel.dataset;
     const request = (url, method, data) => fetch(url, {
         method,
         credentials: 'same-origin',
@@ -181,15 +183,21 @@
 
     let registration;
     let subscription;
+    let pushActive = false;
 
     function showPushState() {
-        toggle.textContent = subscription ? 'Desativar notificações' : 'Ativar notificações';
-        toggle.disabled = !subscription && Notification.permission === 'denied';
+        toggle.textContent = pushActive ? 'Desativar notificações' : 'Ativar notificações';
+        toggle.disabled = !pushActive && Notification.permission === 'denied';
     }
 
     navigator.serviceWorker.ready.then(async (ready) => {
         registration = ready;
         subscription = await ready.pushManager.getSubscription();
+        if (subscription) {
+            const response = await request(pushStatusUrl, 'POST', { endpoint: subscription.endpoint });
+            if (!response.ok) throw new Error();
+            pushActive = (await response.json()).active;
+        }
         showPushState();
         if (Notification.permission === 'denied') {
             pushStatus.textContent = 'Permissão negada. Você pode alterá-la nas configurações do navegador.';
@@ -201,26 +209,28 @@
     toggle.addEventListener('click', async () => {
         toggle.disabled = true;
         try {
-            if (subscription) {
+            if (pushActive) {
                 const response = await request(pushUrl, 'DELETE', { endpoint: subscription.endpoint });
                 if (!response.ok) throw new Error();
+                pushActive = false;
                 await subscription.unsubscribe();
                 subscription = null;
                 pushStatus.textContent = 'Notificações desativadas neste dispositivo.';
             } else if (await Notification.requestPermission() === 'granted') {
-                const created = await registration.pushManager.subscribe({
+                const createSubscription = () => registration.pushManager.subscribe({
                     userVisibleOnly: true,
                     applicationServerKey: pushKey,
                 });
-                try {
-                    const response = await request(pushUrl, 'POST', created.toJSON());
-                    if (!response.ok) throw new Error();
-                    subscription = created;
-                    pushStatus.textContent = 'Notificações ativadas neste dispositivo.';
-                } catch (error) {
-                    await created.unsubscribe();
-                    throw error;
+                subscription ??= await createSubscription();
+                let response = await request(pushUrl, 'POST', subscription.toJSON());
+                if (response.status === 409) {
+                    await subscription.unsubscribe();
+                    subscription = await createSubscription();
+                    response = await request(pushUrl, 'POST', subscription.toJSON());
                 }
+                if (!response.ok) throw new Error();
+                pushActive = true;
+                pushStatus.textContent = 'Notificações ativadas neste dispositivo.';
             } else {
                 pushStatus.textContent = 'A permissão de notificações não foi concedida.';
             }

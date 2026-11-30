@@ -1,7 +1,7 @@
 <x-mail::message>
 # Recupere seu acesso
 
-Escolha o grupo que quer abrir. Cada link vale por 15 minutos e pode ser usado uma vez.
+Abra seu link de acesso. Cada link vale por 15 minutos e pode ser usado uma vez.
 
 @foreach ($links as $link)
 <x-mail::button :url="$link['url']">

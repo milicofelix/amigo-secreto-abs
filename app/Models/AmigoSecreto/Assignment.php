@@ -29,4 +29,9 @@ class Assignment extends Model
     {
         return $this->belongsTo(Participant::class, 'receiver_id');
     }
+
+    public function conversation()
+    {
+        return $this->hasOne(DrawConversation::class);
+    }
 }

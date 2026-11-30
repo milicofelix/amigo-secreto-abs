@@ -1,0 +1,152 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AmigoSecreto\ParticipantIdentityLink;
+use App\Services\ParticipantInvitation;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Tests\Concerns\HasOrganizerGroups;
+use Tests\TestCase;
+
+class AmigoSecretoWhatsAppIdentityTest extends TestCase
+{
+    use HasOrganizerGroups, RefreshDatabase;
+
+    public function test_organizer_can_share_an_email_verified_invite_manually_with_whatsapp_auth_disabled(): void
+    {
+        $this->fakeWhatsApp();
+        config(['services.whatsapp.auth_enabled' => false]);
+        $this->signInOrganizer();
+        $group = $this->ownedGroup(['name' => 'Grupo de teste']);
+        $group->forceFill(['participant_identity_required_at' => now()])->save();
+        $member = $group->participants()->create(['name' => 'Ana', 'email' => 'ana@example.test', 'whatsapp' => '(11) 99999-0011']);
+        $code = app(ParticipantInvitation::class)->issue($member);
+
+        $this->get(route('participants.qr', [$group, $member]))->assertOk()
+            ->assertSee('Abrir conversa no WhatsApp')
+            ->assertViewHas('whatsAppShareUrl', fn ($url) => str_starts_with($url, 'https://wa.me/5511999990011?text=')
+                && str_contains(rawurldecode($url), route('participant.identity').'#ingresso='.$code));
+        $this->assertNull($member->fresh()->invite_identity_phone_hash);
+        $this->get(route('participant.identity'))->assertDontSee('Acesso pelo WhatsApp');
+        $this->post(route('participant.identity.whatsapp'), ['phone' => '11999990011', 'invite' => $code])->assertStatus(503);
+        Http::assertNothingSent();
+    }
+
+    public function test_whatsapp_can_verify_and_recover_an_identity_without_email(): void
+    {
+        $this->fakeWhatsApp();
+        $this->signInOrganizer();
+        $group = $this->ownedGroup(['name' => 'Grupo com WhatsApp', 'collective_reveal_at' => now()->addDay()]);
+        $group->forceFill(['participant_identity_required_at' => now()])->save();
+        $member = $group->participants()->create(['name' => 'Ana', 'whatsapp' => '(11) 99999-0011']);
+        $other = $group->participants()->create(['name' => 'Bia']);
+        $invite = app(ParticipantInvitation::class)->issue($member);
+        $form = route('participant.identity.whatsapp');
+        $verify = route('participant.identity.whatsapp.verify');
+
+        $this->post($form, ['phone' => '11999990022', 'invite' => $invite])->assertRedirect();
+        Http::assertNothingSent();
+        $this->post(route('pwa.participant.verify'), ['code' => $invite])
+            ->assertRedirect(route('participant.identity').'#ingresso='.$invite)
+            ->assertSessionMissing('participant_identity')->assertSessionMissing('pwa_participant');
+        Http::assertNothingSent();
+        $this->post($form, ['phone' => '+55 (11) 99999-0011', 'invite' => $invite])->assertRedirect();
+        $this->get(route('participant.identity'))->assertSee('Código de 6 dígitos do WhatsApp');
+        Http::assertSent(fn (Request $message) => $message->url() === 'https://graph.facebook.com/v27.0/100/messages'
+            && $message['to'] === '5511999990011'
+            && $message['template']['name'] === 'confirmar_participante'
+            && $message['template']['components'][0]['parameters'] === $message['template']['components'][1]['parameters']);
+
+        $code = $this->lastCode();
+        $proof = ParticipantIdentityLink::sole();
+        $this->assertNotSame($code, $proof->otp_hash);
+        $this->assertNotSame('5511999990011', $proof->getRawOriginal('phone'));
+        $this->post($verify, ['otp' => $code === '000000' ? '000001' : '000000'])->assertSessionHasErrors('otp');
+        $this->assertNull(session()->getOldInput('otp'));
+        $this->assertSame(1, $proof->fresh()->otp_attempts);
+        $this->post($verify, ['otp' => $code])->assertRedirect(route('pwa.participant'));
+        $member = $member->fresh();
+        $this->assertNull($member->identity->email);
+        $this->assertSame('5511999990011', $member->identity->phone);
+        $this->assertNull($member->pwa_access_hash);
+
+        $draw = $group->draws()->create(['drawn_at' => now(), 'status' => 'completed']);
+        $draw->assignments()->create(['giver_id' => $member->id, 'receiver_id' => $other->id]);
+        $this->get(route('pwa.participant'))->assertSee('Você tirou')->assertSee('Bia');
+        $this->post(route('pwa.participant.logout'));
+        $this->post($verify, ['otp' => $code])->assertSessionHasErrors('otp');
+        $this->post($form, ['phone' => '11999990011'])->assertRedirect();
+        $this->post($verify, ['otp' => $this->lastCode()])->assertRedirect(route('pwa.participant'));
+        $this->get(route('pwa.participant'))->assertSee('Você tirou');
+    }
+
+    public function test_expired_challenges_and_a_sixth_attempt_cannot_authenticate(): void
+    {
+        $this->fakeWhatsApp();
+        $this->signInOrganizer();
+        $group = $this->ownedGroup(['name' => 'Grupo com convite']);
+        $group->forceFill(['participant_identity_required_at' => now()])->save();
+        $member = $group->participants()->create(['name' => 'Ana', 'whatsapp' => '11999990011']);
+        $invite = app(ParticipantInvitation::class)->issue($member);
+
+        $form = route('participant.identity.whatsapp');
+        $verify = route('participant.identity.whatsapp.verify');
+        $this->post($form, ['phone' => '11999990011', 'invite' => $invite]);
+        $code = $this->lastCode();
+        $wrong = $code === '000000' ? '000001' : '000000';
+        for ($i = 0; $i < 5; $i++) {
+            $this->post($verify, ['otp' => $wrong])->assertSessionHasErrors('otp');
+        }
+        $this->post($verify, ['otp' => $code])->assertSessionHasErrors('otp');
+
+        $this->post($form, ['phone' => '11999990011', 'invite' => $invite]);
+        $this->travel(5)->minutes();
+        $this->post($verify, ['otp' => $this->lastCode()])->assertSessionHasErrors('otp');
+        $this->assertNull($member->fresh()->identity_id);
+    }
+
+    public function test_general_invite_can_approve_a_phone_only_account_and_its_holder_can_change_number(): void
+    {
+        $this->fakeWhatsApp();
+        $this->signInOrganizer();
+        $group = $this->ownedGroup(['name' => 'Grupo com link geral']);
+        $group->forceFill(['participant_identity_required_at' => now()])->save();
+        $group->participants()->create(['name' => 'Sem contato']);
+        $this->post(route('groups.join.store', $group))->assertRedirect();
+        $this->post(route('participant.identity.whatsapp'), [
+            'phone' => '11999990011', 'invite' => $group->fresh()->join_invite_code,
+        ])->assertRedirect();
+
+        $verify = route('participant.identity.whatsapp.verify');
+        $this->post($verify, ['otp' => $this->lastCode(), 'name' => 'Ana'])
+            ->assertRedirect(route('participant.identity'));
+        $join = $group->joinRequests()->sole();
+        $this->post(route('groups.join.approve', [$group, $join]))->assertRedirect()->assertSessionHasNoErrors();
+        $member = $group->participants()->where('identity_id', $join->identity_id)->sole();
+
+        $this->post(route('participant.identity.phone'), ['phone' => '11999990044'])->assertRedirect();
+        $this->post($verify, ['otp' => $this->lastCode()])->assertRedirect(route('pwa.participant'));
+        $this->assertSame('5511999990044', $member->fresh()->identity->phone);
+        $this->assertDatabaseHas('participant_identity_events', ['identity_id' => $join->identity_id, 'type' => 'phone_changed']);
+    }
+
+    private function fakeWhatsApp(): void
+    {
+        config([
+            'services.whatsapp.auth_enabled' => true,
+            'services.whatsapp.auth_api_url' => 'https://graph.facebook.com/v27.0',
+            'services.whatsapp.token' => 'segredo-ficticio',
+            'services.whatsapp.phone_id' => '100',
+            'services.whatsapp.auth_template' => 'confirmar_participante',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake(['https://graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.test']]])]);
+    }
+
+    private function lastCode(): string
+    {
+        return Http::recorded()->last()[0]['template']['components'][0]['parameters'][0]['text'];
+    }
+}

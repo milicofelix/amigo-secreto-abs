@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\User;
 
 class Group extends Model
@@ -21,9 +22,29 @@ class Group extends Model
         'event_date',
         'event_location',
         'collective_reveal_at',
+        'collective_reveal_timezone',
     ];
 
-    protected $casts = ['user_id' => 'integer', 'collective_reveal_at' => 'datetime'];
+    protected $casts = [
+        'user_id' => 'integer', 'collective_reveal_at' => 'datetime',
+        'participant_identity_required_at' => 'datetime',
+        'join_invite_code' => 'encrypted', 'join_invite_expires_at' => 'datetime',
+    ];
+
+    protected $hidden = ['join_invite_code', 'join_invite_hash'];
+
+    public function joinRequests()
+    {
+        return $this->hasMany(ParticipantJoinRequest::class);
+    }
+
+    public function inviteExpiration(): CarbonInterface
+    {
+        $event = $this->collectiveRevealAt();
+        $default = now()->addDays(30);
+
+        return $event && $event->isFuture() ? $event->copy()->addDays(7)->max($default) : $default;
+    }
 
     public static function selectedYear(mixed $year): int
     {
@@ -64,6 +85,18 @@ class Group extends Model
         return $this->hasMany(Participant::class);
     }
 
+    public function eligibleParticipants(): HasMany
+    {
+        return $this->participants()->where('participation_status', Participant::PARTICIPATION_CONFIRMED)
+            ->where(function (Builder $participants) {
+                $participants->whereNotNull('identity_id');
+                if (!$this->participant_identity_required_at) {
+                    $participants->orWhere(fn (Builder $legacy) => $legacy
+                        ->whereNull('expected_identity_hash')->whereNull('expected_identity_phone_hash'));
+                }
+            });
+    }
+
     // 🔹 Um grupo pode ter várias restrições
     public function restrictions()
     {
@@ -78,14 +111,8 @@ class Group extends Model
 
     public function collectiveRevealAt(): ?CarbonInterface
     {
-        return $this->collective_reveal_at ?? ($this->event_date ? Carbon::parse($this->event_date)->startOfDay() : null);
-    }
-
-    public function canRevealCollectively(): bool
-    {
-        $release = $this->collectiveRevealAt();
-
-        return $release && now()->greaterThanOrEqualTo($release);
+        return $this->collective_reveal_at?->setTimezone($this->collective_reveal_timezone ?? config('app.timezone'))
+            ?? ($this->event_date ? Carbon::parse($this->event_date)->startOfDay() : null);
     }
 
     public function withDrawLock(Closure $operation): mixed

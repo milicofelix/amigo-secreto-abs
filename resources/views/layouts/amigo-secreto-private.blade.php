@@ -9,13 +9,13 @@
     <title>@yield('title', 'Amigo Secreto')</title>
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/pwa-icon-180.png') }}">
-    <link rel="stylesheet" href="{{ asset('css/amigo-secreto-private.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/amigo-secreto-private.css') }}?v=2">
     @stack('head')
 </head>
-<body>
+<body class="@yield('private-body-class')">
     <header>
-        <a href="{{ route('home', absolute: false) }}">Amigo Secreto ABS</a>
-        @if (request()->attributes->has('pwa.participant'))
+        <a href="{{ route('home', absolute: false) }}" class="private-brand">@yield('private-brand-icon') Amigo Secreto ABS</a>
+        @if (request()->attributes->has('pwa.participant') || request()->attributes->has('participant.identity'))
             <nav aria-label="Navegação do participante"><x-amigo-secreto-participant-nav /></nav>
         @elseif (request()->routeIs('pwa.participant') && !request()->user())
             <a href="{{ route('login', absolute: false) }}">Entrar como organizador</a>

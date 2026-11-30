@@ -16,7 +16,7 @@ class AmigoSecretoBackNavigationTest extends TestCase
         $this->signInOrganizer();
         $group = $this->ownedGroup(['name' => 'Grupo atual', 'event_date' => now()->addWeek()->toDateString()]);
         $olderGroup = $this->ownedGroup(['name' => 'Grupo anterior', 'event_date' => now()->subYear()->toDateString()]);
-        $participant = $group->participants()->create(['name' => 'Participante', 'secret_key' => 'CODIGOTESTE']);
+        $participant = $group->participants()->forceCreate(['name' => 'Participante', 'secret_key' => 'CODIGOTESTE', 'participation_status' => 'confirmed']);
 
         $dashboard = route('amigo.dashboard', $group, absolute: false);
         $groups = route('groups.index', ['year' => $group->eventYear()], absolute: false);

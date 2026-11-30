@@ -3,10 +3,59 @@
 namespace App\Http\Controllers\AmigoSecreto;
 
 use App\Http\Controllers\Controller;
+use App\Models\AmigoSecreto\Group;
+use App\Models\AmigoSecreto\Participant;
+use App\Services\ParticipantAccess;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ParticipantStatusController extends Controller
 {
+    public function respond(Request $request)
+    {
+        $participant = $request->attributes->get('pwa.participant');
+        abort_unless($participant, 401);
+        $data = $request->validate([
+            'participant_id' => ['required', 'integer'],
+            'response' => ['required', Rule::in([Participant::PARTICIPATION_CONFIRMED, Participant::PARTICIPATION_DECLINED])],
+        ]);
+        abort_unless((int) $data['participant_id'] === $participant->id, 403);
+
+        $participant->group->withDrawLock(function (Group $group) use ($request, $participant, $data) {
+            $member = ParticipantAccess::members($request)->whereKey($participant->id)->lockForUpdate()->first();
+            abort_unless($member, 401);
+            if ($group->draws()->active()->exists()) {
+                throw ValidationException::withMessages(['response' => 'A participação fica bloqueada enquanto o sorteio estiver ativo.']);
+            }
+
+            $member->forceFill(['participation_status' => $data['response']])->save();
+        });
+
+        return redirect()->route('pwa.participant')->with('participation_status', 'Sua resposta foi registrada.');
+    }
+
+    public function wishlist(Request $request)
+    {
+        $participant = $request->attributes->get('pwa.participant');
+        abort_unless($participant, 401);
+        $data = $request->validate([
+            'participant_id' => ['required', 'integer'],
+            'draw_id' => ['required', 'integer'],
+            'wishlist' => ['present', 'nullable', 'string', 'max:1000'],
+        ], ['wishlist.max' => 'A lista de desejos pode ter até 1.000 caracteres.']);
+        abort_unless((int) $data['participant_id'] === $participant->id, 403);
+
+        $participant->group->withDrawLock(function () use ($request, $participant, $data) {
+            $member = ParticipantAccess::members($request)->whereKey($participant->id)->lockForUpdate()->first();
+            abort_unless($member, 401);
+            abort_unless($member->activeAssignments()->where('draw_id', $data['draw_id'])->exists(), 409);
+            $member->update(['wishlist' => $data['wishlist']]);
+        });
+
+        return redirect()->route('pwa.participant')->with('wishlist_status', 'Sua lista de desejos foi atualizada.');
+    }
+
     public function update(Request $request)
     {
         $participant = $request->attributes->get('pwa.participant');
@@ -23,13 +72,13 @@ class ParticipantStatusController extends Controller
             abort_unless($participant->activeAssignments()->where('draw_id', $data['draw_id'])->exists(), 409);
 
             $field = $data['field'];
-            $participant->newQuery()->withActiveInvite()->whereKey($participant->id)
-                ->where('pwa_access_hash', $participant->pwa_access_hash)
+            $access = ParticipantAccess::members($request)->whereKey($participant->id);
+            (clone $access)
                 ->where($field, false)
                 ->update([$field => true, $field.'_at' => now()]);
-            $participant->refresh();
-            abort_unless($participant->hasActiveInvite() && $participant->pwa_access_hash === $request->session()->get('pwa_participant.hash'), 401);
-            abort_unless($participant->{$field}, 409);
+            $current = $access->first();
+            abort_unless($current, 401);
+            abort_unless($current->{$field}, 409);
         });
 
         return response()->noContent();
