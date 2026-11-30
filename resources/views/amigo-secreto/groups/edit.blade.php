@@ -51,6 +51,13 @@
             @endif
         </div>
 
+        @if (session('organizer_participation_status'))
+            <p class="mt-3 text-green-700" role="status">{{ session('organizer_participation_status') }}</p>
+        @endif
+        @error('response')
+            <p class="mt-3 as-field-error" role="alert">{{ $message }}</p>
+        @enderror
+
         @if ($hasCompletedDraw)
             <p class="mb-4 text-sm text-gray-700">A lista fica bloqueada enquanto o sorteio estiver ativo. Os convites continuam disponíveis.</p>
         @else
@@ -87,6 +94,17 @@
                                 <small class="block text-gray-600">{{ $p->hasActiveInvite() ? 'Aguardando confirmação do contato' : 'Aguardando convite individual' }}</small>
                             @endif
                             <small class="block {{ $p->participation_status === \App\Models\AmigoSecreto\Participant::PARTICIPATION_CONFIRMED ? 'text-green-700' : 'text-gray-600' }}">{{ $p->participationLabel() }}</small>
+                            @unless ($hasCompletedDraw)
+                                <form method="POST" action="{{ route('participants.respond', [$group, $p], absolute: false) }}" class="as-participation-form as-field" data-track-changes>
+                                    @csrf @method('PATCH')
+                                    <select name="response" aria-label="Participação de {{ $p->name }}" required>
+                                        <option value="" disabled @selected($p->participation_status === \App\Models\AmigoSecreto\Participant::PARTICIPATION_PENDING)>Pendente</option>
+                                        <option value="confirmed" @selected($p->participation_status === \App\Models\AmigoSecreto\Participant::PARTICIPATION_CONFIRMED)>Vai participar</option>
+                                        <option value="declined" @selected($p->participation_status === \App\Models\AmigoSecreto\Participant::PARTICIPATION_DECLINED)>Não vai participar</option>
+                                    </select>
+                                    <button type="submit" class="as-button as-button-secondary" aria-label="Salvar participação de {{ $p->name }}">Salvar</button>
+                                </form>
+                            @endunless
                         </td>
                         <td data-label="E-mail" class="p-2 border">{{ $p->masked_email }}</td>
                         <td data-label="WhatsApp" class="p-2 border">{{ $p->masked_whatsapp }}</td>
@@ -285,7 +303,14 @@
                 👁️ Ver Resultado do Sorteio
             </a>
         @else
-            <p class="mb-3">{{ $eligibleCount }} {{ $eligibleCount === 1 ? 'participante elegível' : 'participantes elegíveis' }} com presença confirmada. Respostas pendentes e recusas ficam fora do sorteio.</p>
+            <p class="mb-3">{{ $eligibleCount }} {{ $eligibleCount === 1 ? 'participante elegível' : 'participantes elegíveis' }} com presença confirmada.</p>
+            @if ($pendingCount)
+                <p class="mb-3 as-field-error">{{ $pendingCount }} {{ $pendingCount === 1 ? 'participação pendente' : 'participações pendentes' }}. Resolva na <a href="#group-participants" class="underline">lista de participantes</a> antes de sortear.</p>
+            @elseif ($awaitingIdentityCount > 0)
+                <p class="mb-3 as-field-error">Participantes confirmados ainda precisam verificar o contato pelo convite individual.</p>
+            @elseif ($eligibleCount < 2)
+                <p class="mb-3 as-field-error">São necessários pelo menos dois participantes elegíveis com presença confirmada.</p>
+            @endif
             @if (session('draw_check_status'))
                 <p class="mb-3 text-green-700" role="status">{{ session('draw_check_status') }}</p>
             @endif
@@ -299,7 +324,7 @@
             @include('amigo-secreto.draws.check')
             <form id="draw-submit" action="{{ route('draw.store', $group, absolute: false) }}" method="POST">
                 @csrf
-                <button type="submit" class="bg-blue-600 text-white px-6 py-3 rounded text-lg w-full md:w-auto">
+                <button type="submit" class="bg-blue-600 text-white px-6 py-3 rounded text-lg w-full md:w-auto" @disabled($pendingCount || $awaitingIdentityCount > 0 || $eligibleCount < 2)>
                     Sortear Amigo Secreto
                 </button>
             </form>

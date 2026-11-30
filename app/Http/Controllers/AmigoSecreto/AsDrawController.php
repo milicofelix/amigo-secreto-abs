@@ -8,6 +8,7 @@ use App\Models\AmigoSecreto\DrawNotification;
 use App\Models\AmigoSecreto\Group;
 use App\Services\DrawMatcher;
 use App\Services\DrawNotificationDelivery;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -18,8 +19,7 @@ class AsDrawController extends Controller
     {
         try {
             $count = $group->withDrawLock(function (Group $locked) use ($matcher) {
-                $this->ensureNoActiveDraw($locked);
-                $participants = $locked->eligibleParticipants()->orderBy('id')->get(['id', 'name']);
+                $participants = $this->participantsReadyForDraw($locked);
                 $matcher->check($participants, $locked->restrictions()->get());
 
                 return $participants->count();
@@ -44,8 +44,7 @@ class AsDrawController extends Controller
     {
         try {
             $group->withDrawLock(function (Group $locked) use ($request, $matcher, $delivery) {
-                $this->ensureNoActiveDraw($locked);
-                $participants = $locked->eligibleParticipants()->get(['id', 'name'])->keyBy('id');
+                $participants = $this->participantsReadyForDraw($locked)->keyBy('id');
                 $pairs = $matcher->match($participants, $locked->restrictions()->get());
 
                 $release = $locked->collectiveRevealAt();
@@ -90,11 +89,22 @@ class AsDrawController extends Controller
             ->with('completed_draw_group_id', $group->id);
     }
 
-    private function ensureNoActiveDraw(Group $group): void
+    private function participantsReadyForDraw(Group $group): Collection
     {
         if ($group->draws()->active()->exists()) {
             throw ValidationException::withMessages(['draw' => 'Este grupo já realizou o sorteio.']);
         }
+
+        if ($group->pendingParticipants()->exists()) {
+            throw ValidationException::withMessages(['draw' => 'Há participações pendentes. Marque quem vai participar ou quem não vai participar na lista de participantes.']);
+        }
+
+        $participants = $group->eligibleParticipants()->orderBy('id')->get(['id', 'name']);
+        if ($participants->count() < $group->confirmedParticipants()->count()) {
+            throw ValidationException::withMessages(['draw' => 'Há participantes confirmados com conta ainda não verificada. Peça que confirmem o contato pelo convite individual.']);
+        }
+
+        return $participants;
     }
 
     public function show(Group $group)

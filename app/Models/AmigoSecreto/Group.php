@@ -85,16 +85,25 @@ class Group extends Model
         return $this->hasMany(Participant::class);
     }
 
+    public function confirmedParticipants(): HasMany
+    {
+        return $this->participants()->where('participation_status', Participant::PARTICIPATION_CONFIRMED);
+    }
+
+    public function pendingParticipants(): HasMany
+    {
+        return $this->participants()->where('participation_status', Participant::PARTICIPATION_PENDING);
+    }
+
     public function eligibleParticipants(): HasMany
     {
-        return $this->participants()->where('participation_status', Participant::PARTICIPATION_CONFIRMED)
-            ->where(function (Builder $participants) {
-                $participants->whereNotNull('identity_id');
-                if (!$this->participant_identity_required_at) {
-                    $participants->orWhere(fn (Builder $legacy) => $legacy
-                        ->whereNull('expected_identity_hash')->whereNull('expected_identity_phone_hash'));
-                }
-            });
+        return $this->confirmedParticipants()->where(function (Builder $participants) {
+            $participants->whereNotNull('identity_id');
+            if (!$this->participant_identity_required_at) {
+                $participants->orWhere(fn (Builder $legacy) => $legacy
+                    ->whereNull('expected_identity_hash')->whereNull('expected_identity_phone_hash'));
+            }
+        });
     }
 
     // 🔹 Um grupo pode ter várias restrições
