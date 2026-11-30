@@ -143,7 +143,7 @@
     {{-- CONTEÚDO PRINCIPAL --}}
     <main class="flex-1 py-8">
         <div class="max-w-7xl mx-auto px-4">
-            @if (request()->routeIs('dashboard.select', 'groups.index', 'amigo.dashboard'))
+            @if (request()->routeIs('dashboard.select', 'groups.index'))
                 <form method="GET"
                       action="{{ route(request()->routeIs('groups.index') ? 'groups.index' : 'dashboard.select') }}"
                       class="as-group-year-filter mb-6 flex flex-wrap items-center justify-end gap-2">
