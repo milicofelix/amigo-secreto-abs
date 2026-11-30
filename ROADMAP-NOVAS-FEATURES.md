@@ -106,11 +106,11 @@ Commit sugerido — `git c "feat: registra e reprocessa avisos do sorteio"`
 **Objetivo**  
 Reduzir o trabalho do organizador e dar autonomia ao participante na lista de presentes.
 
-- [x] Permitir que a pessoa confirme ou recuse a participação. O organizador pode registrar ou corrigir a resposta no painel do próprio grupo. A verificação e o sorteio exigem que todas as participações cadastradas estejam decididas e que os confirmados atendam ao requisito de identidade do grupo.
+- [x] Permitir que a pessoa confirme ou recuse a participação. O organizador pode registrar uma decisão por participante no painel do próprio grupo. A verificação e o sorteio exigem que todas as participações cadastradas estejam decididas e que os confirmados atendam ao requisito de identidade do grupo.
 - [x] Adicionar uma verificação de viabilidade antes da confirmação. Explicar conflitos de restrições sem mostrar ou gravar uma prévia dos pares.
 - [x] Permitir que cada participante sorteado atualize a própria lista de desejos. O amigo secreto vê a versão atual no portal.
 
-Antes do sorteio, o convite individual confirma uma participação que ainda está pendente quando o titular conclui a verificação. O ingresso por link geral confirma após a aprovação do organizador. Até a realização do sorteio, o titular pode mudar a resposta em **Meu Amigo Secreto** e o organizador pode registrar **Vai participar** ou **Não vai participar** na lista do grupo. A migração mantém como confirmados os vínculos existentes e os cadastros legados que já podiam participar. Os novos cadastros começam pendentes. Se o sorteio for cancelado, os participantes podem mudar a resposta e o próximo sorteio verifica a lista atual.
+Antes do sorteio, o convite individual confirma uma participação que ainda está pendente quando o titular conclui a verificação. O ingresso por link geral confirma após a aprovação do organizador. Até a realização do sorteio, o titular pode mudar a resposta em **Meu Amigo Secreto** e o organizador pode registrar **Vai participar** ou **Não vai participar** uma vez na lista do grupo. Após registrar a decisão, o formulário do organizador desaparece. Se o sorteio for cancelado, o titular pode voltar a responder pelo portal e o próximo sorteio verifica a lista atual. Os novos cadastros começam pendentes.
 
 **Critério de aceite**  
 O organizador identifica quem confirmou e recebe orientação para resolver restrições incompatíveis. O participante edita a própria lista, e a mudança aparece para seu presenteador sem alterar o resultado.

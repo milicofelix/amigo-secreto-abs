@@ -43,6 +43,7 @@ class Participant extends Model
         'invite_recovery_expires_at' => 'datetime',
         'first_revealed_at' => 'datetime',
         'draw_email_enabled' => 'boolean',
+        'organizer_response_at' => 'datetime',
     ];
 
     protected $hidden = [

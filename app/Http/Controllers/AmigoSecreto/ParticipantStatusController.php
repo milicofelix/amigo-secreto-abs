@@ -20,9 +20,18 @@ class ParticipantStatusController extends Controller
 
         $result = $group->modifyRoster(function (Group $locked) use ($participant, $data, $request) {
             $member = $locked->participants()->findOrFail($participant->id);
-            $member->forceFill(['participation_status' => $data['response']])->save();
+            $alreadySaved = $member->organizer_response_at !== null;
+            if (!$alreadySaved) {
+                $member->forceFill([
+                    'participation_status' => $data['response'],
+                    'organizer_response_at' => now(),
+                ])->save();
+            } elseif (!$request->expectsJson()) {
+                throw ValidationException::withMessages(['response' => 'O organizador já registrou uma resposta para este participante.']);
+            }
 
             return $request->expectsJson() ? [
+                'already_saved' => $alreadySaved,
                 'status' => $member->participation_status,
                 'label' => $member->participationLabel(),
                 'readiness' => $locked->drawReadiness(),
@@ -35,7 +44,7 @@ class ParticipantStatusController extends Controller
                 'label' => $result['label'],
                 'draw_blocked' => $result['readiness']['drawBlocked'],
                 'draw_summary' => view('amigo-secreto.draws.readiness', $result['readiness'])->render(),
-            ]);
+            ], $result['already_saved'] ? 409 : 200);
         }
 
         return redirect()->to(route('groups.edit', $group).'#group-participants')
