@@ -6,7 +6,7 @@
     @push('head')
         <script src="{{ asset('draw-progress.js') }}?v=1" defer></script>
         <script src="{{ asset('draw-check.js') }}?v=1" defer></script>
-        <script src="{{ asset('participant-response.js') }}?v=1" defer></script>
+        <script src="{{ asset('participant-response.js') }}?v=2" defer></script>
     @endpush
 @endunless
 
@@ -95,7 +95,9 @@
                                 <small class="block text-gray-600">{{ $p->hasActiveInvite() ? 'Aguardando confirmação do contato' : 'Aguardando convite individual' }}</small>
                             @endif
                             <small data-participation-label class="block {{ $p->participation_status === \App\Models\AmigoSecreto\Participant::PARTICIPATION_CONFIRMED ? 'text-green-700' : 'text-gray-600' }}">{{ $p->participationLabel() }}</small>
-                            @unless ($hasCompletedDraw)
+                            @if ($p->organizer_response_at)
+                                <small class="block">Resposta registrada pelo organizador.</small>
+                            @elseif (!$hasCompletedDraw)
                                 <form method="POST" action="{{ route('participants.respond', [$group, $p], absolute: false) }}" class="as-participation-form as-field" data-participation-response>
                                     @csrf @method('PATCH')
                                     <select name="response" aria-label="Participação de {{ $p->name }}" required>
@@ -106,7 +108,7 @@
                                     <button type="submit" class="as-button as-button-secondary" aria-label="Salvar participação de {{ $p->name }}">Salvar</button>
                                 </form>
                                 <small class="block" data-participation-feedback role="status" aria-atomic="true"></small>
-                            @endunless
+                            @endif
                         </td>
                         <td data-label="E-mail" class="p-2 border">{{ $p->masked_email }}</td>
                         <td data-label="WhatsApp" class="p-2 border">{{ $p->masked_whatsapp }}</td>

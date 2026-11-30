@@ -26,11 +26,11 @@
                 if (data.errors?.roster?.length) drawBlocked = true;
                 throw new Error(data.errors?.response?.[0] ?? data.errors?.roster?.[0] ?? 'Confira a resposta e tente novamente.');
             }
-            if (!response.ok || typeof data.draw_blocked !== 'boolean' || typeof data.draw_summary !== 'string') {
+            if ((!response.ok && response.status !== 409) || typeof data.draw_blocked !== 'boolean' || typeof data.draw_summary !== 'string') {
                 throw new Error('Não foi possível salvar a participação. Tente novamente.');
             }
 
-            return data;
+            return { ...data, alreadySaved: response.status === 409 };
         } finally {
             clearTimeout(timeout);
         }
@@ -80,7 +80,8 @@
                     summary.innerHTML = data.draw_summary;
                     drawBlocked = data.draw_blocked;
                     document.querySelectorAll('[data-draw-check-feedback]').forEach((message) => message.remove());
-                    showFeedback('Salvo.');
+                    form.remove();
+                    showFeedback(data.alreadySaved ? 'A resposta já foi registrada pelo organizador.' : 'Salvo. Resposta registrada pelo organizador.');
                 } catch (error) {
                     showFeedback(error.name === 'AbortError' || error instanceof TypeError
                         ? 'Não foi possível confirmar o salvamento. Confira a conexão e tente novamente.'

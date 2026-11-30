@@ -221,11 +221,10 @@ class AmigoSecretoVerifiedIdentityTest extends TestCase
         $this->postJson(route('draw.check', $group))->assertUnprocessable()
             ->assertJsonPath('errors.draw.0', 'Há participações pendentes. Marque quem vai participar ou quem não vai participar na lista de participantes.');
         $this->postJson(route('draw.store', $group))->assertUnprocessable()->assertJsonValidationErrors('draw');
-        $this->patch($decision, ['response' => 'confirmed'])->assertSessionHas('organizer_participation_status');
-        $this->assertSame(Participant::PARTICIPATION_CONFIRMED, $pending->fresh()->participation_status);
-        $this->postJson(route('draw.check', $group))->assertUnprocessable()
-            ->assertJsonPath('errors.draw.0', 'Há participantes confirmados com conta ainda não verificada. Peça que confirmem o contato pelo convite individual.');
         $this->patch($decision, ['response' => 'declined'])->assertSessionHas('organizer_participation_status');
+        $this->patchJson($decision, ['response' => 'confirmed'])->assertConflict()->assertJsonPath('status', 'declined');
+        $this->get(route('groups.edit', $group))->assertOk()->assertSee('Resposta registrada pelo organizador.')
+            ->assertDontSee(route('participants.respond', [$group, $pending], absolute: false));
 
         $this->post(route('draw.check', $group))->assertSessionHas('draw_check_status');
         $this->assertDatabaseCount('as_draws', 0);
@@ -254,6 +253,21 @@ class AmigoSecretoVerifiedIdentityTest extends TestCase
         $this->verifyLink($this->token('dani@example.test', $lateInvite))->assertRedirect(route('pwa.participant'));
         $this->get(route('pwa.participant'))->assertSee('Você não está entre os participantes deste sorteio.');
         $this->assertSame(Participant::PARTICIPATION_DECLINED, $pending->fresh()->participation_status);
+    }
+
+    public function test_organizer_can_record_confirmation_once_without_verifying_the_members_identity(): void
+    {
+        $this->signInOrganizer();
+        $group = $this->ownedGroup(['name' => 'Grupo protegido']);
+        $group->forceFill(['participant_identity_required_at' => now()])->save();
+        $member = $group->participants()->create(['name' => 'Ana']);
+        $decision = route('participants.respond', [$group, $member]);
+
+        $this->patchJson($decision, ['response' => 'confirmed'])->assertOk()->assertJsonPath('status', 'confirmed');
+        $this->assertNotNull($member->fresh()->organizer_response_at);
+        $this->patchJson($decision, ['response' => 'declined'])->assertConflict()->assertJsonPath('status', 'confirmed');
+        $this->postJson(route('draw.check', $group))->assertUnprocessable()
+            ->assertJsonPath('errors.draw.0', 'Há participantes confirmados com conta ainda não verificada. Peça que confirmem o contato pelo convite individual.');
     }
 
     private function verifyLink(string $token, ?string $name = null)
