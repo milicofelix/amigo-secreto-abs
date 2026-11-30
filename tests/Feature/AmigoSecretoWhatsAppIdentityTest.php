@@ -25,7 +25,7 @@ class AmigoSecretoWhatsAppIdentityTest extends TestCase
         $code = app(ParticipantInvitation::class)->issue($member);
 
         $this->get(route('participants.qr', [$group, $member]))->assertOk()
-            ->assertSee('Abrir conversa no WhatsApp')
+            ->assertSee('Compartilhar')
             ->assertViewHas('whatsAppShareUrl', fn ($url) => str_starts_with($url, 'https://wa.me/5511999990011?text=')
                 && str_contains(rawurldecode($url), route('participant.identity').'#ingresso='.$code));
         $this->assertNull($member->fresh()->invite_identity_phone_hash);

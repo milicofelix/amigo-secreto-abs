@@ -73,6 +73,11 @@ class Group extends Model
         return $query->where('user_id', $user->id);
     }
 
+    public function scopeViewableBy(Builder $query, User $user): Builder
+    {
+        return $user->can('access-super-admin') ? $query : $query->createdBy($user);
+    }
+
     // 🔹 Um grupo pertence a um usuário (dono do grupo)
     public function user()
     {

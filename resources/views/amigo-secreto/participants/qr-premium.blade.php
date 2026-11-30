@@ -1,17 +1,46 @@
 @extends('layouts.amigo-secreto-private')
 
 @section('title', 'Convite do participante')
+@section('private-body-class', 'as-celebration-page participant-invite-page')
+@section('private-brand-icon')<span aria-hidden="true">🎁</span>@endsection
+
+@push('head')
+    <link rel="stylesheet" href="{{ asset('css/amigo-secreto-celebration.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/participant-invite.css') }}?v=1">
+    <script src="{{ asset('amigo-secreto-forms.js') }}?v=5" defer></script>
+@endpush
 
 @section('content')
-<section class="card">
-    <h1>Convite de {{ $participant->name }}</h1>
-    <p>{{ $group->name }}</p>
+<svg class="invite-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="invite-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12m0-12H8.5A2.5 2.5 0 1 1 11 5.5L12 8Zm0 0h3.5A2.5 2.5 0 1 0 13 5.5L12 8Z"/></symbol>
+    <symbol id="invite-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="invite-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></symbol>
+    <symbol id="invite-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+    <symbol id="invite-link-icon" viewBox="0 0 24 24"><path d="m10 13 4-4m-6 7-1 1a4 4 0 0 1-6-5l5-5a4 4 0 0 1 6 0m4 1 1-1a4 4 0 0 1 6 5l-5 5a4 4 0 0 1-6 0" transform="translate(2 -1) scale(.84 1)"/></symbol>
+    <symbol id="invite-code-icon" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-14-2 18"/></symbol>
+    <symbol id="invite-copy" viewBox="0 0 24 24"><rect x="8" y="7" width="12" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12"/></symbol>
+    <symbol id="invite-qr" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h3m4 0v3m-7 1v3m4-2h3m-3 2h.01"/></symbol>
+    <symbol id="invite-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="invite-renew" viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 14-5l2 2m0-5v5h-5m5 5a8 8 0 0 1-14 5l-2-2m0 5v-5h5"/></symbol>
+    <symbol id="invite-remove" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
+    <symbol id="invite-whatsapp" viewBox="0 0 24 24"><path d="M4.2 17.6 3 21l3.7-1A9 9 0 1 0 4.2 17.6Z"/><path d="M9 8c-.8 0-1.2.7-1 1.6a8.2 8.2 0 0 0 6.1 6c1 .2 1.7-.4 1.9-1.1l.1-.4-2.3-1.2-.9.8a5.5 5.5 0 0 1-2.9-2.9l.8-.9L9.7 8Z" fill="currentColor" stroke="none"/></symbol>
+</svg>
+<div class="invite-decoration" aria-hidden="true"><img src="{{ asset('images/participant-gifts.webp') }}" alt="" width="640" height="427"></div>
+
+<section class="card invite-card" aria-labelledby="invite-title">
+    <div class="invite-heading">
+        <span class="invite-tile"><svg class="invite-icon" aria-hidden="true"><use href="#invite-gift"/></svg></span>
+        <div>
+            <h1 id="invite-title">Convite de {{ $participant->name }}</h1>
+            <p>{{ $group->name }}</p>
+        </div>
+    </div>
 
     @error('invite')
         <p class="error" role="alert">{{ $message }}</p>
     @enderror
 
-    @if (session('invite_status'))
+    @if (session('invite_status') && !$qr)
         <p class="notice" role="status">{{ session('invite_status') }}</p>
     @endif
 
@@ -25,59 +54,118 @@
     @elseif ($needsReplacement)
         <p class="notice">Substitua o convite anterior para vincular o novo código ao contato autorizado.</p>
     @elseif ($participant->hasActiveInvite())
-        <p>Convite ativo até <time datetime="{{ $participant->invite_expires_at->toIso8601String() }}">{{ $participant->invite_expires_at->format('d/m/Y H:i') }}</time>.</p>
+        <div class="invite-state" @if (session('invite_status')) role="status" @endif>
+            <span class="invite-state-check"><svg class="invite-icon" aria-hidden="true"><use href="#invite-check"/></svg></span>
+            <div>
+                <strong>{{ $qr ? 'Convite pronto!' : 'Convite ativo' }}</strong>
+                <p><svg class="invite-icon" aria-hidden="true"><use href="#invite-calendar"/></svg>
+                    <span>Convite ativo até <time datetime="{{ $participant->invite_expires_at->toIso8601String() }}">{{ $participant->invite_expires_at->format('d/m/Y H:i') }}</time>.</span>
+                </p>
+            </div>
+        </div>
     @elseif ($participant->invite_expires_at)
         <p>Convite vencido.</p>
     @else
         <p>Sem convite ativo.</p>
     @endif
 
-    @if ($verified && !$participant->identity_id)
-        <p>{{ $requiresEmail ? 'A pessoa precisa confirmar o ingresso pelo e-mail cadastrado.' : 'A pessoa precisa confirmar o contato autorizado para esta participação.' }}</p>
-    @endif
-
     @if ($qr)
-        <div class="section">
-            <p>Envie o link, o QR ou o código somente para {{ $participant->name }}. Você pode voltar aqui para copiá-los enquanto o convite estiver ativo.</p>
-            <label for="invite-link">Link privado</label>
-            <input id="invite-link" type="text" readonly value="{{ $url }}" spellcheck="false">
-            <label for="invite-code">{{ $verified ? 'Código de ingresso' : 'Código de acesso' }}</label>
-            <input id="invite-code" type="text" readonly value="{{ $code }}" spellcheck="false">
-            <img class="qr" src="{{ $qr }}" alt="QR do convite">
-            <div class="actions">
-                <a class="button secondary" href="{{ $qr }}" download="convite-amigo-secreto.png">Baixar QR</a>
+        <div class="invite-note">
+            <svg class="invite-icon" aria-hidden="true"><use href="#invite-info"/></svg>
+            <p>Envie o link, o QR ou o código somente para {{ $participant->name }}.
+                @if ($verified)
+                    <span class="invite-help">{{ $requiresEmail ? 'O ingresso precisa ser confirmado pelo e-mail cadastrado.' : 'O ingresso precisa ser confirmado pelo contato autorizado.' }}</span>
+                @endif
+            </p>
+        </div>
+
+        <div class="invite-block">
+            <div class="invite-block-heading">
+                <span class="invite-tile"><svg class="invite-icon" aria-hidden="true"><use href="#invite-link-icon"/></svg></span>
+                <div>
+                    <label for="invite-link">Link privado</label>
+                    <p>Use o link para enviar o convite a {{ $participant->name }}.</p>
+                </div>
+            </div>
+            <div class="invite-link-row">
+                <div data-copy-link>
+                    <div class="invite-copy-field">
+                        <input id="invite-link" type="text" readonly value="{{ $url }}" spellcheck="false">
+                        <button type="button" aria-label="Copiar link" title="Copiar link"><svg class="invite-icon" aria-hidden="true"><use href="#invite-copy"/></svg></button>
+                    </div>
+                    <p class="invite-copy-status" role="status"></p>
+                </div>
                 @if ($whatsAppShareUrl)
-                    <a class="button secondary" href="{{ $whatsAppShareUrl }}" target="_blank" rel="noopener noreferrer">Abrir conversa no WhatsApp</a>
+                    <a class="button invite-share" href="{{ $whatsAppShareUrl }}" target="_blank" rel="noopener noreferrer">
+                        <svg class="invite-icon" aria-hidden="true"><use href="#invite-whatsapp"/></svg> Compartilhar
+                    </a>
                 @endif
             </div>
         </div>
-    @elseif (!$needsReplacement && $participant->hasActiveInvite())
-        <p class="notice">Este convite foi emitido no formato anterior. Você pode substituí-lo para obter um link que fica disponível nesta tela.</p>
-    @endif
 
-    @if ($participant->hasActiveInvite())
-        <p class="notice">Substituir ou revogar invalida o convite anterior.</p>
-    @endif
+        <div class="invite-block" data-copy-link="Código">
+            <div class="invite-block-heading">
+                <span class="invite-tile"><svg class="invite-icon" aria-hidden="true"><use href="#invite-code-icon"/></svg></span>
+                <div>
+                    <label for="invite-code">{{ $verified ? 'Código de ingresso' : 'Código de acesso' }}</label>
+                    <p>{{ $participant->name }} também pode entrar usando este código.</p>
+                </div>
+            </div>
+            <div class="invite-copy-field">
+                <input id="invite-code" type="text" readonly value="{{ $code }}" spellcheck="false">
+                <button type="button" aria-label="Copiar código" title="Copiar código"><svg class="invite-icon" aria-hidden="true"><use href="#invite-copy"/></svg></button>
+            </div>
+            <p class="invite-copy-status" role="status"></p>
+        </div>
 
-    @unless ($participant->identity_id)
-    <div class="actions">
-        <form method="POST" action="{{ route('participants.invite.store', [$group, $participant], absolute: false) }}"
-              @if($participant->hasActiveInvite()) onsubmit="return confirm('Substituir este convite?')" @endif>
-            @csrf
-            <button>{{ $participant->hasActiveInvite() ? 'Substituir convite' : 'Gerar convite' }}</button>
-        </form>
-        @if ($participant->pwa_access_hash)
-            <form method="POST" action="{{ route('participants.invite.destroy', [$group, $participant], absolute: false) }}"
-                  onsubmit="return confirm('Revogar este convite?')">
-                @csrf
-                @method('DELETE')
-                <button class="danger">Revogar convite</button>
-            </form>
+        <div class="invite-qr-panel">
+            <div class="invite-block-heading invite-qr-heading">
+                <span class="invite-tile"><svg class="invite-icon" aria-hidden="true"><use href="#invite-qr"/></svg></span>
+                <div><h2>QR Code do convite</h2><p>Escaneie o QR Code com a câmera do celular para acessar o convite.</p></div>
+            </div>
+            <img class="invite-qr-image" src="{{ $qr }}" alt="QR Code do convite de {{ $participant->name }}">
+            <a class="button secondary" href="{{ $qr }}" download="convite-amigo-secreto.png">
+                <svg class="invite-icon" aria-hidden="true"><use href="#invite-download"/></svg> Baixar QR
+            </a>
+        </div>
+    @else
+        @if ($verified && !$participant->identity_id)
+            <p>{{ $requiresEmail ? 'A pessoa precisa confirmar o ingresso pelo e-mail cadastrado.' : 'A pessoa precisa confirmar o contato autorizado para esta participação.' }}</p>
         @endif
+        @if (!$needsReplacement && $participant->hasActiveInvite() && !$participant->identity_id)
+            <p class="notice">Este convite foi emitido no formato anterior. Você pode substituí-lo para obter um link que fica disponível nesta tela.</p>
+        @endif
+    @endif
+
+    <div class="invite-footer">
+        @if ($participant->hasActiveInvite() && !$participant->identity_id)
+            <p>Substituir ou revogar invalida o convite anterior.</p>
+        @endif
+
+        @unless ($participant->identity_id)
+            <div class="invite-actions">
+                <form method="POST" action="{{ route('participants.invite.store', [$group, $participant, 'origem' => $origin], absolute: false) }}"
+                      @if ($participant->hasActiveInvite()) onsubmit="return confirm('Substituir este convite?')" @endif>
+                    @csrf
+                    <button type="submit">
+                        <svg class="invite-icon" aria-hidden="true"><use href="#invite-renew"/></svg>
+                        {{ $participant->hasActiveInvite() ? 'Substituir convite' : 'Gerar convite' }}
+                    </button>
+                </form>
+                @if ($participant->pwa_access_hash)
+                    <form method="POST" action="{{ route('participants.invite.destroy', [$group, $participant, 'origem' => $origin], absolute: false) }}"
+                          onsubmit="return confirm('Revogar este convite?')">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="danger">
+                            <svg class="invite-icon" aria-hidden="true"><use href="#invite-remove"/></svg> Revogar convite
+                        </button>
+                    </form>
+                @endif
+            </div>
+        @endunless
+
+        <a class="invite-back" href="{{ route($origin === 'sorteio' ? 'draw.show' : 'groups.edit', $group, absolute: false) }}">← Voltar</a>
     </div>
-
-    @endunless
-
-    <a href="{{ route('groups.edit', $group, absolute: false) }}">← Voltar ao grupo</a>
 </section>
 @endsection

@@ -18,6 +18,7 @@ use App\Http\Controllers\AmigoSecreto\SuperAdminGroupsController;
 use App\Http\Controllers\AmigoSecreto\SuperAdminOrganizerRequestsController;
 use App\Http\Middleware\VerifyPwaParticipant;
 use App\Http\Middleware\ViewAmigoSecretoGroup;
+use App\Models\AmigoSecreto\Group;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [DashboardController::class, 'home'])->middleware(VerifyPwaParticipant::class)->name('home');
@@ -35,8 +36,11 @@ Route::prefix('super-admin/solicitacoes-organizador')->name('super-admin.organiz
     });
 
 Route::middleware(['auth', 'can:access-organizer', 'cache.headers:private;no_store'])->group(function () {
-    Route::resource('groups', GroupController::class)->only(['index', 'create', 'store']);
-    Route::resource('groups', GroupController::class)->only(['show', 'edit', 'update', 'destroy'])
+    Route::get('groups', [GroupController::class, 'index'])->name('groups.index');
+    Route::resource('groups', GroupController::class)->only(['create', 'store'])
+        ->middleware('can:create,'.Group::class);
+    Route::get('groups/{group}', [GroupController::class, 'show'])->middleware('can:view,group')->name('groups.show');
+    Route::resource('groups', GroupController::class)->only(['edit', 'update', 'destroy'])
         ->middleware('can:manage,group');
 
     Route::prefix('groups/{group}')->middleware('can:manage,group')->scopeBindings()->group(function () {

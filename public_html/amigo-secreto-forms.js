@@ -109,11 +109,12 @@
         const input = container.querySelector('input');
         const button = container.querySelector('button');
         const status = container.querySelector('[role="status"]');
+        const label = container.dataset.copyLink || 'Link';
 
         button.addEventListener('click', async () => {
             try {
                 await navigator.clipboard.writeText(input.value);
-                status.textContent = 'Link copiado!';
+                status.textContent = `${label} copiado!`;
             } catch {
                 input.focus();
                 input.select();
@@ -124,7 +125,7 @@
                     // O texto selecionado continua disponível para cópia manual.
                 }
                 if (copied) button.focus();
-                status.textContent = copied ? 'Link copiado!' : 'Link selecionado. Use o comando Copiar do navegador.';
+                status.textContent = copied ? `${label} copiado!` : `${label} selecionado. Use o comando Copiar do navegador.`;
             }
         });
     });

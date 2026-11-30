@@ -59,8 +59,9 @@ class AppServiceProvider extends ServiceProvider
                 ? $group->eventYear()
                 : Group::selectedYear(request()->query('year')));
             $user = request()->user();
+            $canConsultAllGroups = $user?->can('access-super-admin') ?? false;
             $groups = $user?->is_organizer
-                ? Group::createdBy($user)->select('id', 'name', 'event_date', 'created_at')->orderBy('name')->get()
+                ? Group::viewableBy($user)->select('id', 'name', 'event_date', 'created_at')->orderBy('name')->get()
                 : collect();
             $years = $groups->toBase()->map(fn (Group $group) => $group->eventYear())
                 ->push(now()->year, $year)->unique()->sortDesc();
@@ -68,7 +69,10 @@ class AppServiceProvider extends ServiceProvider
             $view->with([
                 'selectedYear' => $year,
                 'availableYears' => $years,
-                'allGroups' => $groups->filter(fn (Group $group) => $group->eventYear() === $year),
+                'canConsultAllGroups' => $canConsultAllGroups,
+                'allGroups' => $canConsultAllGroups
+                    ? $groups->sortByDesc(fn (Group $group) => $group->eventYear())
+                    : $groups->filter(fn (Group $group) => $group->eventYear() === $year),
             ]);
         });
 

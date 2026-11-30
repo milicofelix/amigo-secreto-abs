@@ -38,6 +38,7 @@ class DashboardController extends Controller
             'members' => $members,
             'revealed' => $revealed,
             'notRevealed' => $notRevealed,
+            'canDrawStarter' => $draw !== null && $participants > 0 && $notRevealed === 0,
             'percent' => $percent,
             'latestReveals' => $latestReveals,
             'giftIdeaPosted' => $giftIdeaPosted,
@@ -49,13 +50,17 @@ class DashboardController extends Controller
 
     public function startDraw(Group $group)
     {
-        $draw = $group->draws()->active()->latest('id')->first();
-        $participants = $draw
-            ? $group->participants()->whereIn('participants.id', $draw->assignments()->select('giver_id'))->get()
-            : $group->eligibleParticipants()->get();
+        $participants = $group->withDrawLock(function (Group $locked) {
+            $draw = $locked->draws()->active()->latest('id')->first();
 
-        if ($participants->isEmpty()) {
-            return redirect()->route('groups.edit', $group)->with('error', 'Nenhum participante elegível com presença confirmada.');
+            return $draw
+                ? $locked->participants()->whereIn('participants.id', $draw->assignments()->select('giver_id'))
+                    ->get(['id', 'name', 'first_revealed_at'])
+                : collect();
+        });
+
+        if ($participants->isEmpty() || $participants->contains(fn ($participant) => $participant->first_revealed_at === null)) {
+            return redirect()->route('amigo.dashboard', $group);
         }
 
         // nome e id para a roleta
@@ -92,7 +97,9 @@ class DashboardController extends Controller
     public function selectGroup(Request $request)
     {
         $selectedYear = Group::selectedYear($request->query('year'));
-        $groups = Group::createdBy($request->user())->forYear($selectedYear)->withCount('participants')->orderBy('name')->get();
+        $groups = Group::viewableBy($request->user())->forYear($selectedYear)->withCount('participants')
+            ->withExists(['draws as has_active_draw' => fn ($query) => $query->active()])
+            ->orderBy('name')->get();
 
         return view('amigo-secreto.dashboard.select-group', compact('groups', 'selectedYear'));
     }

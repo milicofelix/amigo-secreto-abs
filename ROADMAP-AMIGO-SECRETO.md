@@ -9,11 +9,11 @@ Priorizar login, isolamento dos grupos e privacidade do sorteio. O organizador v
 | Ação | Organizador | Super Admin | Participante |
 | --- | --- | --- | --- |
 | Listar e consultar grupos | Somente os que criou | Todos os grupos e anos | Dashboard, participantes e andamento do próprio grupo |
-| Criar grupo | Sim, vinculado à própria conta | Sim, vinculado à própria conta | — |
-| Alterar grupo, participantes e restrições | Somente nos grupos que criou e conforme o estado do sorteio | Nos grupos que criou. A gestão de grupos alheios exige uma permissão explícita em fase futura | Atualizar os próprios dados permitidos no portal |
-| Importar participantes | Entre grupos que criou, antes do sorteio | Entre grupos que criou, antes do sorteio | — |
-| Realizar sorteio | Somente nos grupos que criou | Somente nos grupos que criou | — |
-| Consultar pares | Revelação coletiva na data e hora definidas, nos grupos que criou | A visão global mostra o andamento. Acesso a pares de terceiros exige uma regra explícita | Próprio resultado após o sorteio e pares do grupo após a revelação coletiva |
+| Criar grupo | Sim, vinculado à própria conta | — | — |
+| Alterar grupo, participantes e restrições | Somente nos grupos que criou e conforme o estado do sorteio | — | Atualizar os próprios dados permitidos no portal |
+| Importar participantes | Entre grupos que criou, antes do sorteio | — | — |
+| Realizar sorteio ou sortear quem começa | Somente nos grupos que criou | — | — |
+| Consultar pares | Revelação coletiva na data e hora definidas, nos grupos que criou | Após a revelação coletiva do grupo | Próprio resultado após o sorteio e pares do grupo após a revelação coletiva |
 
 ## Fase 1 Login e isolamento dos grupos
 
@@ -63,7 +63,7 @@ Commit sugerido — `git c "feat: protege a gestão de grupos com login e permis
 
 - [x] Criar o papel **Super Admin** com atribuição restrita e painel separado. Restringir as páginas e consultas globais a esse papel.
 - [x] Listar todos os grupos com filtros por ano, criador e situação do sorteio. Identificar grupos antigos sem vínculo e registrar a confirmação de criadores no histórico administrativo.
-- [x] Mostrar na visão global informações de gestão, como quantidade de participantes e situação do sorteio. Manter contatos, convites e pares sujeitos às permissões específicas.
+- [x] Abrir grupos de qualquer ano pelo seletor ou pela lista global. Permitir consulta de detalhes, dashboard e andamento do sorteio. Preservar o sigilo dos pares até a revelação coletiva.
 
 ### Habilitar o Super Admin
 

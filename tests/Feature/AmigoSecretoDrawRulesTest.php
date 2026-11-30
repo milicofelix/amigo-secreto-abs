@@ -72,6 +72,25 @@ class AmigoSecretoDrawRulesTest extends TestCase
         $this->assertDatabaseMissing('draw_pair_snapshots', ['draw_id' => $draw->id]);
     }
 
+    public function test_management_paginates_participants_only_while_the_draw_is_active(): void
+    {
+        $this->signInOrganizer();
+        $group = $this->ownedGroup(['name' => 'Grupo com seis participantes', 'event_date' => now()->addWeek()->toDateString()]);
+        for ($number = 1; $number <= 6; $number++) {
+            $group->participants()->create(['name' => 'Pessoa da lista '.$number]);
+        }
+
+        $edit = route('groups.edit', $group);
+        $this->get($edit)->assertOk()->assertSee('Pessoa da lista 1')->assertSee('Pessoa da lista 6');
+
+        $group->draws()->create(['drawn_at' => now(), 'status' => 'completed']);
+        $this->get($edit)->assertOk()->assertSee('Mostrando 1–5 de 6 participantes')
+            ->assertSee('Pessoa da lista 1')->assertDontSee('Pessoa da lista 6');
+        $this->get(route('groups.edit', [$group, 'participantes' => 2]))
+            ->assertOk()->assertSee('Mostrando 6 de 6 participantes')
+            ->assertSee('Pessoa da lista 6')->assertDontSee('Pessoa da lista 1');
+    }
+
     public function test_draw_can_run_without_a_schedule_and_reveals_collectively_after_the_event_day(): void
     {
         Queue::fake();

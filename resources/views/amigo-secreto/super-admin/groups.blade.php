@@ -93,7 +93,10 @@
                 <tbody>
                     @forelse ($groups as $listedGroup)
                         <tr>
-                            <td><strong>{{ $listedGroup->name }}</strong> <span class="super-groups-id">#{{ $listedGroup->id }}</span></td>
+                            <td>
+                                <a class="font-semibold text-indigo-700 underline" href="{{ route('groups.show', $listedGroup, absolute: false) }}">{{ $listedGroup->name }}</a>
+                                <span class="super-groups-id">#{{ $listedGroup->id }}</span>
+                            </td>
                             <td>{{ $listedGroup->eventYear() }}</td>
                             <td>
                                 @if ($listedGroup->user)
