@@ -1,20 +1,60 @@
 (() => {
     const panel = document.getElementById('pwa-participant');
+    const entry = document.getElementById('participant-entry');
     const emailOption = document.getElementById('participant-email');
     const inviteOption = document.getElementById('participant-invite');
+    const accessTabs = entry?.querySelector('.portal-access-tabs');
 
-    if (emailOption && inviteOption && !('name' in emailOption)) {
-        emailOption.querySelector('summary').addEventListener('click', () => {
-            if (!emailOption.open) inviteOption.open = false;
+    function selectAccessTab(index) {
+        const options = [emailOption, inviteOption];
+        options.forEach((option, position) => {
+            option.open = position === index;
+            option.hidden = position !== index;
         });
-        inviteOption.querySelector('summary').addEventListener('click', () => {
-            if (!inviteOption.open) emailOption.open = false;
+        if (!accessTabs) return;
+
+        const tabs = accessTabs.querySelectorAll('[role="tab"]');
+        tabs.forEach((tab, position) => {
+            tab.setAttribute('aria-selected', String(position === index));
+            tab.tabIndex = position === index ? 0 : -1;
         });
+        entry.querySelector('[data-portal-switch-note]').textContent = index === 0
+            ? 'Já tem um código de convite?' : 'Prefere receber um link de acesso?';
+        entry.querySelector('[data-portal-switch-label]').textContent = tabs[1 - index].textContent.trim();
+        entry.querySelector('[data-portal-switch-icon]').setAttribute('href', index === 0 ? '#portal-ticket' : '#portal-envelope');
+    }
+
+    if (accessTabs && emailOption && inviteOption) {
+        const tabs = [...accessTabs.querySelectorAll('[role="tab"]')];
+        tabs.forEach((tab, index) => {
+            const content = document.getElementById(tab.getAttribute('aria-controls'));
+            content.setAttribute('role', 'tabpanel');
+            content.setAttribute('aria-labelledby', tab.id);
+            tab.addEventListener('click', () => selectAccessTab(index));
+            tab.addEventListener('keydown', (event) => {
+                const target = { ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1 }[event.key];
+                if (target === undefined) return;
+
+                event.preventDefault();
+                selectAccessTab(target);
+                tabs[target].focus();
+            });
+        });
+
+        const accessSwitch = entry.querySelector('.portal-access-switch');
+        accessSwitch.querySelector('button').addEventListener('click', () => {
+            const target = emailOption.open ? 1 : 0;
+            selectAccessTab(target);
+            tabs[target].focus();
+        });
+        entry.classList.add('portal-entry-enhanced');
+        selectAccessTab(inviteOption.open ? 1 : 0);
+        accessTabs.hidden = false;
+        accessSwitch.hidden = false;
     }
 
     function showInviteFromLink() {
         const fragment = new URLSearchParams(location.hash.slice(1));
-        const entry = document.getElementById('participant-entry');
         if (!entry || !fragment.has('convite')) return false;
 
         history.replaceState(history.state, '', location.pathname + location.search);
@@ -24,9 +64,8 @@
 
         const input = document.getElementById('participant-code');
         const code = fragment.get('convite');
+        if (emailOption && inviteOption) selectAccessTab(1);
         if (input && /^(?:[A-Za-z0-9]{24}|[A-Za-z0-9]{48})$/.test(code)) {
-            if (emailOption) emailOption.open = false;
-            if (inviteOption) inviteOption.open = true;
             input.value = code;
         }
         return true;

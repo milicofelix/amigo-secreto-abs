@@ -9,8 +9,8 @@
 <x-amigo-secreto-form-assets />
 
 @push('head')
-    <link rel="stylesheet" href="{{ asset('css/participant-portal.css') }}?v=1">
-    <script src="{{ asset('pwa-participant.js') }}?v=10" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/participant-portal.css') }}?v=2">
+    <script src="{{ asset('pwa-participant.js') }}?v=11" defer></script>
 @endpush
 
 @section('content')
@@ -23,6 +23,10 @@
     <symbol id="portal-bell" viewBox="0 0 24 24"><path d="M5 9a7 7 0 1 1 14 0c0 5 2 7 2 7H3s2-2 2-7Zm5 11a2 2 0 0 0 4 0"/></symbol>
     <symbol id="portal-exit" viewBox="0 0 24 24"><path d="M11 3H4v18h7m-2-9h12m-5-5 5 5-5 5"/></symbol>
     <symbol id="portal-chat" viewBox="0 0 24 24"><path d="M4 4h16v12H8l-4 4zm4 5h8m-8 3h5"/></symbol>
+    <symbol id="portal-envelope" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+    <symbol id="portal-ticket" viewBox="0 0 24 24"><path d="M3 5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6V5Zm9 4h.01m0 3h.01m0 3h.01"/></symbol>
+    <symbol id="portal-send" viewBox="0 0 24 24"><path d="m21 3-7 18-4-7-7-4 18-7Zm-11 11L21 3"/></symbol>
+    <symbol id="portal-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
 </svg>
 
 <div class="portal-decoration" aria-hidden="true"><svg class="portal-icon"><use href="#portal-gift"/></svg></div>
@@ -34,9 +38,11 @@
         <div>
             <h1 id="participant-title">Meu Amigo Secreto</h1>
             @if ($participant && !$showEntry)
-                <p>{{ $participant->name }} · {{ $participant->group?->name }}</p>
+                <p class="portal-identity">{{ $participant->name }} · {{ $participant->group?->name }}</p>
             @endif
+            <p class="portal-entry-intro">Entre para acompanhar seu grupo e consultar o resultado do sorteio.</p>
         </div>
+        <img class="portal-entry-gifts" src="{{ asset('images/participant-gifts.webp') }}" width="640" height="427" alt="">
     </div>
     @if (session('identity_status'))
         <p class="notice" role="status">{{ session('identity_status') }}</p>
@@ -46,29 +52,43 @@
         @if (session('invite_error'))
             <p class="error" role="alert">{{ session('invite_error') }}</p>
         @endif
-        <div class="participant-access-options">
+        <div class="participant-access-options portal-access-options">
+            <div class="portal-access-tabs" role="tablist" aria-label="Forma de acesso" hidden>
+                <button id="participant-tab-email" type="button" role="tab" aria-selected="false" aria-controls="participant-email-content" tabindex="-1">
+                    <svg class="portal-icon" aria-hidden="true"><use href="#portal-envelope"/></svg> Entrar por e-mail
+                </button>
+                <button id="participant-tab-invite" type="button" role="tab" aria-selected="false" aria-controls="participant-invite-content" tabindex="-1">
+                    <svg class="portal-icon" aria-hidden="true"><use href="#portal-ticket"/></svg> Usar código de convite
+                </button>
+            </div>
             <details id="participant-email" name="participant-access" @if (!$errors->has('code')) open @endif>
                 <summary>Entrar por e-mail</summary>
-                <div class="participant-access-content">
-                    <p>Já faz parte de um grupo? Use o e-mail cadastrado para receber seu link de acesso.</p>
+                <div id="participant-email-content" class="participant-access-content">
+                    <div class="portal-access-note">
+                        <span class="portal-tile"><svg class="portal-icon" aria-hidden="true"><use href="#portal-envelope"/></svg></span>
+                        <div><h2>Acesso por e-mail</h2><p>Informe o e-mail cadastrado para receber seu link de acesso.</p></div>
+                    </div>
                     @if (session('recovery_status'))
                         <p class="notice" role="status">{{ session('recovery_status') }}</p>
                     @endif
                     <form method="POST" action="{{ route('pwa.participant.recover', absolute: false) }}">
                         @csrf
-                        <label for="recovery-email">E-mail cadastrado</label>
-                        <input id="recovery-email" name="email" type="email" autocomplete="email" required maxlength="255" value="{{ old('email') }}">
+                        <label for="recovery-email">Seu e-mail</label>
+                        <input id="recovery-email" name="email" type="email" autocomplete="email" required maxlength="255" placeholder="seu@email.com" value="{{ old('email') }}">
                         @error('email')
                             <p class="error" role="alert">{{ $message }}</p>
                         @enderror
-                        <button type="submit">Enviar link de acesso</button>
+                        <button type="submit"><svg class="portal-icon" aria-hidden="true"><use href="#portal-send"/></svg> Enviar link de acesso</button>
                     </form>
                 </div>
             </details>
             <details id="participant-invite" name="participant-access" @if ($errors->has('code')) open @endif>
                 <summary>Usar código de convite</summary>
-                <div class="participant-access-content">
-                    <p>Use o código que recebeu para solicitar ingresso ou abrir um convite antigo.</p>
+                <div id="participant-invite-content" class="participant-access-content">
+                    <div class="portal-access-note">
+                        <span class="portal-tile"><svg class="portal-icon" aria-hidden="true"><use href="#portal-ticket"/></svg></span>
+                        <div><h2>Acesso por convite</h2><p>Use o código que recebeu para solicitar ingresso ou abrir um convite antigo.</p></div>
+                    </div>
                     <form method="POST" action="{{ route('pwa.participant.verify', absolute: false) }}">
                         @csrf
                         <label for="participant-code">Código do convite</label>
@@ -76,10 +96,14 @@
                         @error('code')
                             <p class="error" role="alert">{{ $message }}</p>
                         @enderror
-                        <button type="submit">Continuar com código</button>
+                        <button type="submit"><svg class="portal-icon" aria-hidden="true"><use href="#portal-ticket"/></svg> Continuar com código</button>
                     </form>
                 </div>
             </details>
+        </div>
+        <div class="portal-access-switch" hidden>
+            <p><svg class="portal-icon" aria-hidden="true"><use href="#portal-info"/></svg> <span data-portal-switch-note></span></p>
+            <button type="button" class="secondary"><svg class="portal-icon" aria-hidden="true"><use href="#portal-ticket" data-portal-switch-icon/></svg> <span data-portal-switch-label></span></button>
         </div>
         @if (request()->attributes->has('participant.identity') || \App\Services\ParticipantWhatsApp::enabled())
             <p><a href="{{ route('participant.identity', absolute: false) }}">Meus grupos e opções de acesso</a></p>
