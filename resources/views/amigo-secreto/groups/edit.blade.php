@@ -5,6 +5,7 @@
 @unless ($hasCompletedDraw)
     @push('head')
         <script src="{{ asset('draw-progress.js') }}?v=1" defer></script>
+        <script src="{{ asset('draw-check.js') }}?v=1" defer></script>
     @endpush
 @endunless
 
@@ -275,7 +276,7 @@
     </section>
 
     {{-- Sorteio --}}
-    <div class="as-panel text-center">
+    <div class="as-panel text-center" id="realizar-sorteio">
         <h2 class="text-xl font-semibold mb-3">{{ $hasCompletedDraw ? '🎲 Sorteio realizado' : '🎲 Realizar Sorteio' }}</h2>
 
         @if ($hasCompletedDraw)
@@ -284,17 +285,18 @@
                 👁️ Ver Resultado do Sorteio
             </a>
         @else
-            <p class="mb-3">{{ $eligibleCount }} participantes elegíveis com presença confirmada. Respostas pendentes e recusas ficam fora do sorteio.</p>
+            <p class="mb-3">{{ $eligibleCount }} {{ $eligibleCount === 1 ? 'participante elegível' : 'participantes elegíveis' }} com presença confirmada. Respostas pendentes e recusas ficam fora do sorteio.</p>
             @if (session('draw_check_status'))
                 <p class="mb-3 text-green-700" role="status">{{ session('draw_check_status') }}</p>
             @endif
             @if (session('draw_check_error'))
                 <p class="mb-3 text-red-700" role="alert">{{ session('draw_check_error') }}</p>
             @endif
-            <form method="POST" action="{{ route('draw.check', $group, absolute: false) }}" class="mb-3">
+            <form id="draw-check" method="POST" action="{{ route('draw.check', $group, absolute: false) }}" class="mb-3">
                 @csrf
-                <button type="submit" class="as-button as-button-secondary">Verificar viabilidade</button>
+                <button type="submit" class="as-button as-button-secondary" aria-haspopup="dialog" aria-controls="draw-check-dialog">Verificar viabilidade</button>
             </form>
+            @include('amigo-secreto.draws.check')
             <form id="draw-submit" action="{{ route('draw.store', $group, absolute: false) }}" method="POST">
                 @csrf
                 <button type="submit" class="bg-blue-600 text-white px-6 py-3 rounded text-lg w-full md:w-auto">
