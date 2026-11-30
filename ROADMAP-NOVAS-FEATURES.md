@@ -17,7 +17,7 @@ O convite abre o ingresso no grupo. O resultado individual exige a sessão da co
 
 ### Preparação e transição
 
-Novos grupos criados no painel usam identidade verificada por padrão. Antes de confirmar o sorteio, reúna pelo menos dois participantes vinculados com participação confirmada e agende uma revelação coletiva futura. Configure a entrega por e-mail. Com fila assíncrona, o e-mail usa `emails`. O transporte de e-mail em log serve para desenvolvimento. A migração de esquema mantém os grupos antigos no modo anterior.
+Novos grupos criados no painel usam identidade verificada por padrão. Antes de confirmar o sorteio, reúna pelo menos dois participantes vinculados com participação confirmada e resolva as participações pendentes. Configure a entrega por e-mail. Com fila assíncrona, o e-mail usa `emails`. O transporte de e-mail em log serve para desenvolvimento. A migração de esquema mantém os grupos antigos no modo anterior.
 
 Em **Gerenciar convite**, use **Abrir conversa no WhatsApp** para compartilhar um convite individual quando houver um celular válido cadastrado. Confira o destinatário e toque em **Enviar** no WhatsApp. O participante confirma o ingresso pelo e-mail autorizado. Mantenha `WHATSAPP_AUTH_ENABLED=false` nesta versão.
 
@@ -55,7 +55,7 @@ Preservar o histórico de cada sorteio e liberar a revelação coletiva no horá
 
 - [x] Preservar os pares na confirmação do sorteio, com os nomes criptografados e sem contatos, fotos ou listas de desejos.
 - [x] Manter os pares preservados após cancelamento e alterações no grupo. Mostrar no histórico administrativo o estado e a quantidade de pares de cada sorteio.
-- [x] Exigir data, hora e fuso explícitos para novos sorteios e congelar esse horário na confirmação. Preservar a regra anterior nos sorteios ativos já existentes.
+- [x] Aceitar sorteios com ou sem agendamento. Fixar a revelação coletiva no horário agendado ou, quando existir apenas a data do evento, à meia-noite após esse dia. Preservar horários já fixados.
 - [x] Validar orçamento e cronologia. O orçamento aceita valores não negativos, e o mínimo deve ser menor ou igual ao máximo. A data local da revelação deve coincidir com a data do evento ou ser posterior a ela.
 - [x] Validar no MySQL o cancelamento, a remoção de um participante e a preservação dos dois sorteios após sortear novamente.
 
@@ -70,7 +70,7 @@ Um cancelamento seguido de remoção ou novo sorteio preserva o histórico anter
 
 **Teste manual no navegador**
 
-1. Em um grupo fictício, tente sortear sem agendar. Em seguida, escolha data, hora e fuso para alguns minutos à frente. Tente consultar os pares coletivos antes e depois do horário.
+1. Em um grupo fictício com data de evento, sorteie sem agendar. Confira o resultado individual após o sorteio e tente consultar os pares coletivos antes e depois da meia-noite após o dia do evento.
 2. Em outro grupo, cancele antes da revelação, remova um participante e sorteie novamente. Confira que os dois sorteios e suas contagens de pares aparecem no histórico.
 3. Tente salvar um orçamento negativo, um mínimo maior que o máximo e uma configuração com cronologia inválida. Confira a mensagem em cada caso.
 
