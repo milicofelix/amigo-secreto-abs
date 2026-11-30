@@ -1,5 +1,17 @@
 (() => {
     const panel = document.getElementById('pwa-participant');
+    const emailOption = document.getElementById('participant-email');
+    const inviteOption = document.getElementById('participant-invite');
+
+    if (emailOption && inviteOption && !('name' in emailOption)) {
+        emailOption.querySelector('summary').addEventListener('click', () => {
+            if (!emailOption.open) inviteOption.open = false;
+        });
+        inviteOption.querySelector('summary').addEventListener('click', () => {
+            if (!inviteOption.open) emailOption.open = false;
+        });
+    }
+
     function showInviteFromLink() {
         const fragment = new URLSearchParams(location.hash.slice(1));
         const entry = document.getElementById('participant-entry');
@@ -11,10 +23,10 @@
         if (session) session.hidden = true;
 
         const input = document.getElementById('participant-code');
-        const invite = document.getElementById('participant-invite');
         const code = fragment.get('convite');
         if (input && /^(?:[A-Za-z0-9]{24}|[A-Za-z0-9]{48})$/.test(code)) {
-            if (invite) invite.open = true;
+            if (emailOption) emailOption.open = false;
+            if (inviteOption) inviteOption.open = true;
             input.value = code;
         }
         return true;

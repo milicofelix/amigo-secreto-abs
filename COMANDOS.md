@@ -33,10 +33,34 @@ php artisan schedule:list
 php artisan queue:failed
 ```
 
+## Caminhos para o cron — terminal da hospedagem
+
+```sh
+command -v php
+command -v flock
+crontab -l
+```
+
+## Fila e agendador automáticos — cron da hospedagem
+
+```cron
+* * * * * cd /home/rico4167/domains/amigo-secreto.ricostyemagrecimento.com && /CAMINHO/DO/PHP artisan schedule:run >> storage/logs/scheduler.log 2>&1
+* * * * * cd /home/rico4167/domains/amigo-secreto.ricostyemagrecimento.com && /CAMINHO/DO/FLOCK -n storage/framework/notification-worker.lock /CAMINHO/DO/PHP artisan queue:work database --queue=emails,default --stop-when-empty --max-time=45 --timeout=60 >> storage/logs/queue-worker.log 2>&1
+```
+
 ## Teste de SMTP — terminal da hospedagem
 
 ```sh
+php artisan tinker --execute='dump(["mailer" => config("mail.default"), "host" => config("mail.mailers.smtp.host"), "porta" => config("mail.mailers.smtp.port"), "esquema" => config("mail.mailers.smtp.scheme"), "senha_configurada" => filled(config("mail.mailers.smtp.password")), "fila" => config("queue.default")]);'
 php artisan check:mail --to=contato@ricostyemagrecimento.com
+```
+
+## Diagnóstico da fila de e-mails — terminal da hospedagem
+
+```sh
+php artisan tinker --execute='dump(\Illuminate\Support\Facades\DB::connection(config("queue.connections.database.connection"))->table(config("queue.connections.database.table"))->where("queue", "emails")->count());'
+php artisan queue:work database --queue=emails --stop-when-empty --max-time=30 --timeout=30
+php artisan queue:failed
 ```
 
 ## Serviços e testes — terminal local
@@ -46,4 +70,11 @@ docker compose ps
 docker compose logs --tail=100 app web
 docker compose exec app php artisan migrate:status
 docker compose exec app php artisan test
+```
+
+## Logs do Laravel — na pasta do projeto
+
+```sh
+tail -n 100 storage/logs/laravel.log
+tail -n 100 -f storage/logs/laravel.log
 ```
