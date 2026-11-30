@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class AsDrawController extends Controller
 {
-    public function check(Group $group, DrawMatcher $matcher)
+    public function check(Request $request, Group $group, DrawMatcher $matcher)
     {
         try {
             $count = $group->withDrawLock(function (Group $locked) use ($matcher) {
@@ -25,11 +25,19 @@ class AsDrawController extends Controller
                 return $participants->count();
             });
         } catch (ValidationException $exception) {
-            return redirect()->route('groups.edit', $group)->with('draw_check_error', $exception->validator->errors()->first());
+            if ($request->expectsJson()) {
+                throw $exception;
+            }
+
+            return redirect()->to(route('groups.edit', $group).'#realizar-sorteio')
+                ->with('draw_check_error', $exception->validator->errors()->first());
         }
 
-        return redirect()->route('groups.edit', $group)
-            ->with('draw_check_status', "As restrições permitem sortear {$count} participantes confirmados no momento da verificação.");
+        $message = "As restrições permitem sortear {$count} participantes confirmados no momento da verificação.";
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message])
+            : redirect()->to(route('groups.edit', $group).'#realizar-sorteio')->with('draw_check_status', $message);
     }
 
     public function store(Request $request, Group $group, DrawMatcher $matcher, DrawNotificationDelivery $delivery)

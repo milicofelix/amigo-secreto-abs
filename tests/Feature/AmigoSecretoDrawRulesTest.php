@@ -33,6 +33,7 @@ class AmigoSecretoDrawRulesTest extends TestCase
         $restriction = $group->restrictions()->create(['participant_id' => $bia->id, 'cannot_draw_id' => $ana->id]);
 
         $this->post(route('draw.check', $group))->assertSessionHas('draw_check_error', fn ($error) => str_contains($error, 'mesmos destinatários'));
+        $this->postJson(route('draw.check', $group))->assertUnprocessable()->assertJsonValidationErrors('draw');
         $this->post(route('draw.store', $group))->assertSessionHas('error', fn ($error) => str_contains($error, 'mesmos destinatários'));
         $this->assertDatabaseCount('as_draws', 0);
         $this->assertDatabaseCount('assignments', 0);
@@ -40,6 +41,8 @@ class AmigoSecretoDrawRulesTest extends TestCase
 
         $this->delete(route('restrictions.destroy', [$group, $restriction]))->assertRedirect();
         $this->post(route('draw.check', $group))->assertSessionHas('draw_check_status');
+        $this->postJson(route('draw.check', $group))->assertOk()
+            ->assertExactJson(['message' => 'As restrições permitem sortear 3 participantes confirmados no momento da verificação.']);
         $this->assertDatabaseCount('assignments', 0);
         Queue::assertNothingPushed();
         $this->post(route('draw.store', $group))->assertRedirect(route('draw.show', $group));
