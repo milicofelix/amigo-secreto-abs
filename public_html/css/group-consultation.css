@@ -1,0 +1,140 @@
+.as-group-consultation {
+    background:
+        radial-gradient(ellipse at 92% 115%, #ded1f7, transparent 46%),
+        radial-gradient(ellipse at -8% 90%, #e7dcf9, transparent 48%),
+        linear-gradient(160deg, #ebe4fb, #f5f1fd 65%, #eee7fa);
+}
+.as-group-consultation > nav { background: linear-gradient(122deg, #412077, #6129b1 58%, #7937b9); }
+.as-group-consultation > main { padding-block: clamp(.85rem, 2vw, 1.55rem) 1.25rem; }
+.as-group-consultation > main > div { width: min(calc(100% - clamp(1.25rem, 8vw, 8rem)), 84rem); }
+.as-consultation-content { display: grid; gap: clamp(.85rem, 2.4vw, 1.7rem); }
+.as-consultation-back {
+    justify-self: start;
+    margin-inline-start: .55rem;
+    color: var(--super-accent);
+    font-weight: 700;
+    text-underline-offset: .18em;
+}
+
+.as-consultation-hero, .as-consultation-roster { padding: clamp(1rem, 3vw, 2rem); background: #fdfaff; }
+.as-consultation-hero {
+    position: relative;
+    isolation: isolate;
+    min-height: 13rem;
+    background: linear-gradient(120deg, #fdfbff, #f4eefb);
+}
+.as-consultation-hero::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: auto -6% -33% auto;
+    width: 55%;
+    height: 106%;
+    border-radius: 75% 13% 0 0;
+    background: linear-gradient(135deg, #d9c5f566, #e7d8fa);
+    transform: rotate(-9deg);
+    pointer-events: none;
+}
+.as-consultation-hero > img {
+    position: absolute;
+    z-index: -1;
+    inset: auto 1.4% .4rem auto;
+    width: min(29%, 20rem);
+    height: auto;
+    pointer-events: none;
+}
+.as-consultation-summary { max-width: 72%; overflow-wrap: anywhere; }
+.as-consultation-context, .as-consultation-description { margin: 0; color: var(--super-muted); }
+.as-consultation-description { margin-top: .45rem; }
+.as-consultation-summary h1, .as-consultation-roster h2 {
+    margin: .2rem 0 0;
+    color: var(--super-accent);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -.025em;
+}
+.as-consultation-summary h1 { font-size: clamp(1.7rem, 3.8vw, 2.7rem); }
+
+.as-consultation-details, .as-consultation-details dl, .as-consultation-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .65rem clamp(.75rem, 2vw, 1.4rem);
+}
+.as-consultation-details { margin-top: 1rem; }
+.as-consultation-details dl { margin: 0; }
+.as-consultation-details dl > div {
+    position: relative;
+    display: grid;
+    min-width: 0;
+    min-height: 2.85rem;
+    align-content: center;
+    padding-inline-start: 3.5rem;
+    padding-inline-end: clamp(.75rem, 2vw, 1.4rem);
+    border-inline-end: 1px solid var(--super-line);
+}
+.as-consultation-details .super-groups-tile {
+    position: absolute;
+    inset: 50% auto auto 0;
+    transform: translateY(-50%);
+    width: 2.85rem;
+    border-radius: .7rem;
+    font-size: 1.3rem;
+}
+.as-consultation-details dt { font-weight: 750; }
+.as-consultation-details dd { margin: 0; color: var(--super-muted); }
+.as-consultation-actions { margin-top: 1rem; }
+.as-consultation-actions a {
+    display: inline-flex;
+    align-items: center;
+    gap: .48rem;
+    color: var(--super-accent);
+    font-weight: 750;
+    text-underline-offset: .18em;
+}
+.as-consultation-actions .as-consultation-dashboard {
+    padding: .55rem .85rem;
+    border-radius: .58rem;
+    color: white;
+    background: linear-gradient(150deg, #8439d9, #4915a4);
+    text-decoration: none;
+}
+.as-consultation-actions a:hover { filter: brightness(.9); }
+
+.as-consultation-roster h2 { display: flex; align-items: center; gap: .65rem; font-size: clamp(1.35rem, 3vw, 2.12rem); }
+.as-consultation-roster h2 .super-groups-tile { width: clamp(2.55rem, 6vw, 3.85rem); font-size: clamp(1.25rem, 2.5vw, 1.85rem); }
+.as-consultation-members {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(var(--consultation-rows), auto);
+    gap: .55rem 1rem;
+    margin: .85rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+.as-consultation-members li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .35rem .7rem;
+    padding: .6rem .7rem;
+    border: 1px solid var(--super-line);
+    border-radius: .63rem;
+    background: #f9f6fd;
+}
+.as-consultation-members li > div { display: flex; align-items: center; gap: .55rem; min-width: 0; overflow-wrap: anywhere; }
+.as-consultation-members li > div .super-groups-icon { color: #6c48bb; }
+.as-consultation-declined { background: #f8e2ec; color: #89254f; }
+
+@media (max-width: 49rem) {
+    .as-consultation-hero::before { width: 43%; }
+    .as-consultation-details dl > div { padding-inline-end: 0; border: 0; }
+}
+
+@media (max-width: 37rem) {
+    .as-consultation-summary { max-width: none; }
+    .as-consultation-hero > img { display: none; }
+    .as-consultation-members { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+}
