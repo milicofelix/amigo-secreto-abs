@@ -75,6 +75,14 @@ Para homologar antes de liberar, defina `AMIGO_SECRETO_CHAT_GROUP_ID` com o ID d
 
 Os avisos aguardam pelo menos um minuto para agrupar mensagens próximas. O conteúdo fica no portal quando a fila está indisponível ou o provedor recusa um aviso. O agendador também aplica diariamente a retenção de `AMIGO_SECRETO_CHAT_RETENTION_DAYS` dias após o cancelamento ou a revelação coletiva. O padrão é 30 dias. Confira o [roteiro manual de homologação](ROADMAP-CHAT-ANONIMO.md).
 
+### Solicitação de organizador
+
+Na tela de login, **Quero organizar um Amigo Secreto** inicia o pedido. A confirmação de e-mail vale por 24 horas. Depois dela, o pedido aparece em **Painel Super Admin → Solicitações de organizador**. O Super Admin registra a aprovação ou a recusa nesse painel.
+
+O e-mail de aprovação inclui um link de ativação válido por 48 horas. **Reenviar ativação** gera um link novo e invalida o anterior. O painel permite reenviar um aviso de recusa após o término das retentativas. Os avisos usam a fila `emails` e o agendador retoma as pendências. Para acompanhar a operação, consulte o status do aviso no painel e os logs do agendador e do worker.
+
+O agendador exclui pedidos e seu histórico após 180 dias sem atualização. As permissões de conta já ativadas seguem o cadastro do usuário. Use o [roteiro de homologação](ROADMAP-SOLICITACAO-ORGANIZADOR.md#fase-4--homologação-e-publicação) antes de divulgar o formulário.
+
 Para os artefatos de publicação, copie os arquivos da aplicação e os assets de `public_html/build`. Mantenha `.env`, backups e dumps do banco, registros do sorteio, chaves, logs e os arquivos gerados de sessão e cache exclusivamente no servidor ou no armazenamento privado previsto para eles.
 
 ---
