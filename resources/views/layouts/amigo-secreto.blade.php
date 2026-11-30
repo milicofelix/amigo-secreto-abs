@@ -49,6 +49,7 @@
             {{-- MENU --}}
             <div class="flex flex-wrap items-center gap-4 text-sm font-semibold">
                 @yield('layout-role')
+                @yield('layout-nav-start')
 
                 @can('access-organizer')
                 {{-- Trocar grupo --}}
@@ -131,9 +132,8 @@
                     <x-amigo-secreto-participant-nav />
                 @else
                     <a href="{{ route('pwa.participant', absolute: false) }}" class="hover:underline">Meu Amigo Secreto</a>
-                    @unless(request()->routeIs('login'))
-                        <a href="{{ route('login', absolute: false) }}" class="hover:underline">Entrar como organizador</a>
-                    @endunless
+                    <a href="{{ route('login', absolute: false) }}" class="hover:underline"
+                       @if (request()->routeIs('login')) aria-current="page" @endif>Entrar como organizador</a>
                 @endcan
             </div>
         </div>

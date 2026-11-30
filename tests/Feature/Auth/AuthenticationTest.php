@@ -4,6 +4,7 @@ namespace Tests\Feature\Auth;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -24,10 +25,12 @@ class AuthenticationTest extends TestCase
         $response = $this->post('/login', [
             'email' => $user->email,
             'password' => 'password',
+            'remember' => '1',
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard.home', absolute: false));
+        $response->assertRedirect(route('dashboard.home', absolute: false))
+            ->assertCookie(Auth::guard('web')->getRecallerName());
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void

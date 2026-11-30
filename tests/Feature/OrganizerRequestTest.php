@@ -17,7 +17,9 @@ class OrganizerRequestTest extends TestCase
     public function test_application_requires_confirmation_and_super_admin_approval_before_activation(): void
     {
         $email = 'novo@example.test';
-        $this->get(route('login'))->assertOk()->assertSee('Quero organizar um Amigo Secreto');
+        $this->get(route('login'))->assertOk()
+            ->assertSee('Cadastre-se')
+            ->assertSee('href="'.route('organizer-request.create', absolute: false).'"', false);
         $this->get(route('organizer-request.create'))->assertOk();
         $this->post(route('organizer-request.store'), ['name' => 'Novo Organizador', 'email' => strtoupper($email)])->assertRedirect();
         $this->post(route('organizer-request.store'), ['name' => 'Outro nome', 'email' => $email])->assertRedirect();
