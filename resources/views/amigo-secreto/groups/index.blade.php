@@ -3,9 +3,12 @@
 @section('content')
 <div class="max-w-5xl mx-auto mt-6 px-4">
 
-    <h1 class="text-2xl md:text-3xl font-bold mb-6 text-black">
+    <h1 class="text-2xl md:text-3xl font-bold text-black">
         🎁 Meus Grupos de Amigo Secreto
     </h1>
+    <p class="mt-1 mb-6 text-sm text-gray-600">
+        Conta de organização #{{ auth()->id() }} · {{ auth()->user()->email }}
+    </p>
 
     <a href="{{ route('groups.create', ['year' => $selectedYear]) }}"
        class="bg-green-600 text-white px-4 py-2 rounded mb-6 inline-block hover:bg-green-700">
@@ -68,7 +71,14 @@
             </div>
         </div>
     @empty
-        <p class="rounded bg-white p-4 text-gray-700">Nenhum grupo em {{ $selectedYear }}.</p>
+        <div class="rounded bg-white p-4 text-gray-700">
+            <p>Nenhum grupo criado por esta conta em {{ $selectedYear }}.</p>
+            @can('access-super-admin')
+                <a href="{{ route('super-admin.groups', ['year' => $selectedYear]) }}" class="mt-2 inline-block text-indigo-700 underline">
+                    Consultar todos os grupos de {{ $selectedYear }}
+                </a>
+            @endcan
+        </div>
     @endforelse
 
 

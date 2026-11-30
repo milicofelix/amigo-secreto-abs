@@ -13,7 +13,7 @@
 
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/amigo-secreto-celebration.css') }}?v=1">
-    <link rel="stylesheet" href="{{ asset('css/draw-results.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/draw-results.css') }}?v=2">
 @endpush
 
 @section('content')

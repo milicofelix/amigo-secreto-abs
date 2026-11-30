@@ -1,5 +1,5 @@
 .draw-results-page { font-family: system-ui, sans-serif; }
-.draw-results-page > nav { background: transparent; box-shadow: none; }
+.draw-results-page > nav { position: relative; z-index: 2; background: transparent; box-shadow: none; }
 .draw-results-page > nav > div, .draw-results-page > main > div { max-width: 58rem; }
 .draw-results-page > nav > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; margin-inline: auto; padding: .85rem 1rem 0; }
 .draw-results-page > nav > div > a { display: inline-flex; align-items: center; gap: .55rem; color: #fff; font-weight: 750; text-decoration: none; }
@@ -24,7 +24,10 @@
 .draw-results-page > footer { background: #eee9f7; border-color: var(--as-theme-line); color: var(--as-theme-muted); }
 
 .draw-role { display: inline-flex; align-items: center; padding: .2rem .65rem; border: 1px solid #e0c5ff55; border-radius: 999px; background: #32155d85; color: #fff; font-size: .8rem; white-space: nowrap; }
+.draw-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 39%); gap: .75rem; }
+.draw-hero > div { max-width: none; }
 .draw-hero p { font-size: clamp(1.03rem, 2.7vw, 1.45rem); font-weight: 650; }
+.draw-hero img { position: static; justify-self: end; width: min(100%, 19rem); max-height: 11rem; object-fit: contain; object-position: right center; }
 
 .draw-results, .draw-results * { box-sizing: border-box; }
 .draw-results { position: relative; padding: clamp(.75rem, 3vw, 1.55rem); border: 1px solid #fff; border-radius: 1.25rem; background: #fdfcfe; box-shadow: 0 16px 38px #31215a26; }
