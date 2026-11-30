@@ -26,8 +26,10 @@
         @empty
             <div class="rounded-lg bg-white p-4 text-center text-gray-700">
                 <p>Nenhum grupo em {{ $selectedYear }}.</p>
-                <a href="{{ route('groups.create', ['year' => $selectedYear]) }}"
-                   class="mt-3 inline-block font-semibold text-indigo-700 hover:underline">Criar grupo</a>
+                @can('create', \App\Models\AmigoSecreto\Group::class)
+                    <a href="{{ route('groups.create', ['year' => $selectedYear]) }}"
+                       class="mt-3 inline-block font-semibold text-indigo-700 hover:underline">Criar grupo</a>
+                @endcan
             </div>
         @endforelse
     </div>

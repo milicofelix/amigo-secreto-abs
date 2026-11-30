@@ -21,8 +21,11 @@ class AmigoSecretoSuperAdminTest extends TestCase
         $this->get($panel)->assertRedirect(route('login'));
 
         $organizer = $this->signInOrganizer();
-        $owned = $this->ownedGroup(['name' => 'Grupo do organizador']);
-        $owned->participants()->create(['name' => 'Nome reservado', 'email' => 'privado@example.test', 'secret_key' => 'CODIGO-RESERVADO']);
+        $owned = $this->ownedGroup(['name' => 'Grupo do organizador', 'event_date' => '2026-12-15']);
+        $owned->participants()->forceCreate([
+            'name' => 'Nome reservado', 'email' => 'privado@example.test', 'secret_key' => 'CODIGO-RESERVADO',
+            'participation_status' => Participant::PARTICIPATION_CONFIRMED,
+        ]);
         $unassigned = Group::create(['name' => 'Grupo antigo sem criador', 'event_date' => '2025-12-15']);
         $this->get($panel)->assertForbidden();
 
@@ -35,14 +38,33 @@ class AmigoSecretoSuperAdminTest extends TestCase
             ->assertSee('Sem vínculo')->assertDontSee('Nome reservado')
             ->assertDontSee('privado@example.test')->assertDontSee('CODIGO-RESERVADO');
 
-        $this->get(route('groups.index'))->assertOk()->assertSee($mine->name)->assertDontSee($owned->name);
-        $this->get(route('groups.edit', $mine))->assertOk();
+        $this->get(route('groups.index', ['year' => 2026]))->assertOk()
+            ->assertSee('Visualizar grupo')->assertSee($owned->name)->assertDontSee('Excluir grupo');
+        $this->get(route('dashboard.select', ['year' => 2025]))->assertOk()
+            ->assertSee(route('amigo.dashboard', $unassigned))->assertSee('2025')
+            ->assertSee(route('amigo.dashboard', $owned))->assertSee('2026')
+            ->assertDontSee('Criar novo grupo');
+        $this->get(route('groups.show', $owned))->assertOk()->assertSee('Nome reservado')
+            ->assertDontSee('privado@example.test')->assertDontSee('CODIGO-RESERVADO');
+        $this->get(route('groups.show', $unassigned))->assertOk();
+        $this->get(route('amigo.dashboard', $owned))->assertOk()->assertDontSee('Sortear quem começa');
+        $this->get(route('amigo.dashboard', $unassigned))->assertOk();
+        $this->get(route('dashboard.start-draw', $owned))->assertForbidden();
+        $this->get(route('dashboard.start-draw', $mine))->assertForbidden();
+        $this->get(route('groups.create'))->assertForbidden();
+        $this->post(route('groups.store'), ['name' => 'Novo grupo'])->assertForbidden();
+        $this->get(route('groups.edit', $mine))->assertForbidden();
         $this->get(route('groups.edit', $owned))->assertForbidden();
-        $this->get(route('dashboard.revealed-friends', $owned))->assertForbidden();
+        $this->get(route('dashboard.revealed-friends', $owned))->assertOk();
         $this->post(route('draw.store', $owned))->assertForbidden();
+        $this->put(route('groups.update', $mine), ['name' => 'Alterado'])->assertForbidden();
         $this->put(route('groups.update', $owned), ['name' => 'Alterado'])->assertForbidden();
         $this->delete(route('groups.destroy', $owned))->assertForbidden();
         $this->assertEquals($organizer->id, $owned->fresh()->user_id);
+
+        $this->actingAs($organizer)->get(route('amigo.dashboard', $owned))->assertOk()->assertSee('Sortear quem começa');
+        $this->get(route('dashboard.start-draw', $owned))->assertOk();
+        $this->get(route('groups.show', $unassigned))->assertForbidden();
     }
 
     public function test_filters_can_be_combined_and_use_creation_year_for_groups_without_event_date(): void
@@ -83,8 +105,7 @@ class AmigoSecretoSuperAdminTest extends TestCase
         $this->assertAuthenticatedAs($admin);
         $this->get(route('pwa.participant'))->assertOk()->assertSee($member->name);
         $this->get(route('groups.index', ['year' => 2026]))->assertOk()
-            ->assertSee('Conta de organização #'.$admin->id)->assertSee($admin->email)
-            ->assertSee('Nenhum grupo criado por esta conta em 2026.')->assertDontSee($group->name);
+            ->assertSee('Consulta de grupos')->assertSee($group->name);
         $this->get(route('super-admin.groups'))->assertOk()->assertSee($group->name)->assertSee('#'.$creator->id);
         $this->get(route('groups.edit', $group))->assertForbidden();
         $this->actingAs($creator)->get(route('groups.index', ['year' => 2026]))->assertOk()->assertSee($group->name);

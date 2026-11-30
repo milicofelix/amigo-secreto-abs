@@ -4,16 +4,22 @@
 <div class="max-w-5xl mx-auto mt-6 px-4">
 
     <h1 class="text-2xl md:text-3xl font-bold text-black">
-        🎁 Meus Grupos de Amigo Secreto
+        🎁 {{ $canConsultAllGroups ? 'Grupos de Amigo Secreto' : 'Meus Grupos de Amigo Secreto' }}
     </h1>
     <p class="mt-1 mb-6 text-sm text-gray-600">
-        Conta de organização #{{ auth()->id() }} · {{ auth()->user()->email }}
+        @if ($canConsultAllGroups)
+            Consulta de grupos · {{ $selectedYear }}
+        @else
+            Conta de organização #{{ auth()->id() }} · {{ auth()->user()->email }}
+        @endif
     </p>
 
-    <a href="{{ route('groups.create', ['year' => $selectedYear]) }}"
-       class="bg-green-600 text-white px-4 py-2 rounded mb-6 inline-block hover:bg-green-700">
-        + Novo Grupo
-    </a>
+    @can('create', \App\Models\AmigoSecreto\Group::class)
+        <a href="{{ route('groups.create', ['year' => $selectedYear]) }}"
+           class="bg-green-600 text-white px-4 py-2 rounded mb-6 inline-block hover:bg-green-700">
+            + Novo Grupo
+        </a>
+    @endcan
 
     @if(session('success'))
         <div class="bg-green-100 text-green-800 p-3 rounded mb-4">
@@ -35,10 +41,9 @@
 
             <div class="mt-4 flex flex-col sm:flex-row sm:items-center gap-2">
 
-                {{-- GERENCIAR --}}
-                <a href="{{ route('groups.edit', $group) }}"
+                <a href="{{ route($canConsultAllGroups ? 'groups.show' : 'groups.edit', $group) }}"
                    class="bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700 w-full sm:w-auto text-center">
-                    Gerenciar
+                    {{ $canConsultAllGroups ? 'Visualizar grupo' : 'Gerenciar' }}
                 </a>
 
                 {{-- VER RESULTADO --}}
@@ -49,6 +54,7 @@
                     </a>
                 @endif
 
+                @can('manage', $group)
                 <form method="POST"
                       action="{{ route('groups.destroy', $group) }}"
                       class="w-full sm:w-auto"
@@ -61,17 +67,13 @@
                         Excluir grupo
                     </button>
                 </form>
+                @endcan
 
             </div>
         </div>
     @empty
         <div class="rounded bg-white p-4 text-gray-700">
-            <p>Nenhum grupo criado por esta conta em {{ $selectedYear }}.</p>
-            @can('access-super-admin')
-                <a href="{{ route('super-admin.groups', ['year' => $selectedYear]) }}" class="mt-2 inline-block text-indigo-700 underline">
-                    Consultar todos os grupos de {{ $selectedYear }}
-                </a>
-            @endcan
+            <p>{{ $canConsultAllGroups ? 'Nenhum grupo em '.$selectedYear.'.' : 'Nenhum grupo criado por esta conta em '.$selectedYear.'.' }}</p>
         </div>
     @endforelse
 

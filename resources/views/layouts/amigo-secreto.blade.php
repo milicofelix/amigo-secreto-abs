@@ -85,23 +85,25 @@
                                 @foreach($allGroups as $g)
                                     <li>
                                         <a href="{{ route('amigo.dashboard', $g->id) }}"
-                                        title="{{ $g->name }}"
+                                        title="{{ $canConsultAllGroups ? $g->name.' · '.$g->eventYear() : $g->name }}"
                                         class="block px-4 py-2 text-sm truncate
                                         {{ isset($group) && $group->id === $g->id
                                                 ? 'bg-indigo-100 font-semibold text-indigo-700'
                                                 : 'hover:bg-gray-100 font-semibold text-indigo-700' }}">
-                                            {{ $g->name }}
+                                            {{ $g->name }}@if ($canConsultAllGroups) · {{ $g->eventYear() }}@endif
                                         </a>
                                     </li>
                                 @endforeach
                             </ul>
 
-                            <div class="border-t p-2">
-                                <a href="{{ route('groups.create', ['year' => $selectedYear]) }}"
-                                class="block text-sm text-indigo-600 hover:underline">
-                                    ➕ Criar novo grupo
-                                </a>
-                            </div>
+                            @can('create', \App\Models\AmigoSecreto\Group::class)
+                                <div class="border-t p-2">
+                                    <a href="{{ route('groups.create', ['year' => $selectedYear]) }}"
+                                    class="block text-sm text-indigo-600 hover:underline">
+                                        ➕ Criar novo grupo
+                                    </a>
+                                </div>
+                            @endcan
                         </div>
                     </details>
                 </div>

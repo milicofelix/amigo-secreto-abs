@@ -13,7 +13,7 @@ class ViewAmigoSecretoGroup
         $group = $request->route('group');
         $participant = $request->attributes->get('pwa.participant');
 
-        if ($request->user()?->can('manage', $group) || (int) $participant?->group_id === $group->id) {
+        if ($request->user()?->can('view', $group) || (int) $participant?->group_id === $group->id) {
             return $next($request);
         }
 

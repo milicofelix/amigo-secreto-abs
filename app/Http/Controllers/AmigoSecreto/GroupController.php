@@ -19,11 +19,12 @@ class GroupController extends Controller
     public function index(Request $request)
     {
         $selectedYear = Group::selectedYear($request->query('year'));
-        $groups = Group::createdBy($request->user())->forYear($selectedYear)
+        $canConsultAllGroups = $request->user()->can('access-super-admin');
+        $groups = Group::viewableBy($request->user())->forYear($selectedYear)
             ->withExists(['draws as has_active_draw' => fn ($query) => $query->active()])
             ->latest()->get();
 
-        return view('amigo-secreto.groups.index', compact('groups', 'selectedYear'));
+        return view('amigo-secreto.groups.index', compact('groups', 'selectedYear', 'canConsultAllGroups'));
     }
 
     /**
@@ -54,9 +55,16 @@ class GroupController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Group $group)
+    public function show(Request $request, Group $group)
     {
-        return redirect()->route('groups.edit', $group);
+        if ($request->user()->can('manage', $group)) {
+            return redirect()->route('groups.edit', $group);
+        }
+
+        $participants = $group->participants()->orderBy('name')->get(['name', 'participation_status']);
+        $hasActiveDraw = $group->draws()->active()->exists();
+
+        return view('amigo-secreto.groups.show', compact('group', 'participants', 'hasActiveDraw'));
     }
 
     /**
