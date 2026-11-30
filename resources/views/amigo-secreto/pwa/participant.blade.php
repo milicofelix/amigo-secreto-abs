@@ -92,7 +92,7 @@
                     <form method="POST" action="{{ route('pwa.participant.verify', absolute: false) }}">
                         @csrf
                         <label for="participant-code">Código do convite</label>
-                        <input id="participant-code" name="code" type="password" autocomplete="off" required maxlength="48">
+                        <input id="participant-code" name="code" type="text" autocomplete="off" required maxlength="48">
                         @error('code')
                             <p class="error" role="alert">{{ $message }}</p>
                         @enderror

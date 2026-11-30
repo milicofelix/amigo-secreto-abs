@@ -111,6 +111,7 @@
                 <a href="{{ route('dashboard.home', ['year' => $selectedYear]) }}" class="hover:underline">📊 Dashboard</a>
 
                 <a href="{{ route('groups.index', ['year' => $selectedYear]) }}"
+                @if (request()->routeIs('groups.index')) aria-current="page" @endif
                 class="hover:text-yellow-300 {{ request()->routeIs('groups.index') ? 'underline text-yellow-300' : '' }}">
                     👥 Grupos
                 </a>
@@ -142,16 +143,11 @@
     {{-- CONTEÚDO PRINCIPAL --}}
     <main class="flex-1 py-8">
         <div class="max-w-7xl mx-auto px-4">
-            @if (request()->routeIs('dashboard.select'))
-                <div class="mb-4 text-right">
-                    <a href="{{ route('pwa.participant') }}" class="font-semibold text-indigo-700 underline">Meu Amigo Secreto</a>
-                </div>
-            @endif
             @if (request()->routeIs('dashboard.select', 'groups.index', 'amigo.dashboard'))
                 <form method="GET"
                       action="{{ route(request()->routeIs('groups.index') ? 'groups.index' : 'dashboard.select') }}"
-                      class="mb-6 flex flex-wrap items-center justify-end gap-2">
-                    <label for="group-year" class="font-semibold">Filtrar grupos por ano</label>
+                      class="as-group-year-filter mb-6 flex flex-wrap items-center justify-end gap-2">
+                    <label for="group-year" class="font-semibold">@yield('group-year-filter-icon') Filtrar grupos por ano</label>
                     <select id="group-year" name="year" onchange="this.form.requestSubmit()"
                             class="rounded border border-gray-300 bg-white px-3 py-2">
                         @foreach ($availableYears as $year)

@@ -97,7 +97,9 @@ class DashboardController extends Controller
     public function selectGroup(Request $request)
     {
         $selectedYear = Group::selectedYear($request->query('year'));
-        $groups = Group::viewableBy($request->user())->forYear($selectedYear)->withCount('participants')->orderBy('name')->get();
+        $groups = Group::viewableBy($request->user())->forYear($selectedYear)->withCount('participants')
+            ->withExists(['draws as has_active_draw' => fn ($query) => $query->active()])
+            ->orderBy('name')->get();
 
         return view('amigo-secreto.dashboard.select-group', compact('groups', 'selectedYear'));
     }
