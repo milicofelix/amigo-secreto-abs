@@ -22,10 +22,6 @@
     @endif
 
 
-    @error('group')
-        <div class="bg-red-100 text-red-800 p-3 rounded mb-4" role="alert">{{ $message }}</div>
-    @enderror
-
     {{-- LISTAGEM DOS GRUPOS --}}
     @forelse ($groups as $group)
         <div class="bg-white shadow rounded p-4 mb-4">
@@ -53,20 +49,18 @@
                     </a>
                 @endif
 
-                @unless ($group->has_draw_history)
                 <form method="POST"
                       action="{{ route('groups.destroy', $group) }}"
                       class="w-full sm:w-auto"
-                      onsubmit="return confirm('Excluir este grupo e seus participantes?')">
+                      onsubmit="return confirm('Excluir este grupo definitivamente? Os participantes, sorteios, resultados e conversas do grupo serão apagados.')">
                     @csrf
                     @method('DELETE')
 
                     <button type="submit"
                             class="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700 w-full">
-                        Excluir
+                        Excluir grupo
                     </button>
                 </form>
-                @endunless
 
             </div>
         </div>

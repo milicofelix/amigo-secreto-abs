@@ -20,10 +20,8 @@ class GroupController extends Controller
     {
         $selectedYear = Group::selectedYear($request->query('year'));
         $groups = Group::createdBy($request->user())->forYear($selectedYear)
-            ->withExists([
-                'draws as has_draw_history' => fn ($query) => $query->where('status', 'completed'),
-                'draws as has_active_draw' => fn ($query) => $query->active(),
-            ])->latest()->get();
+            ->withExists(['draws as has_active_draw' => fn ($query) => $query->active()])
+            ->latest()->get();
 
         return view('amigo-secreto.groups.index', compact('groups', 'selectedYear'));
     }
@@ -171,15 +169,14 @@ class GroupController extends Controller
      */
     public function destroy(Group $group)
     {
-        $group->withDrawLock(function (Group $locked) {
-            if ($locked->draws()->where('status', 'completed')->exists()) {
-                throw ValidationException::withMessages(['group' => 'Grupos com histórico de sorteio não podem ser excluídos.']);
-            }
-
+        $year = $group->withDrawLock(function (Group $locked) {
+            $year = $locked->eventYear();
             $locked->delete();
+
+            return $year;
         });
 
-        return redirect()->route('groups.index', ['year' => $group->eventYear()])->with('success', 'Grupo excluído com sucesso!');
+        return redirect()->route('groups.index', ['year' => $year])->with('success', 'Grupo excluído com sucesso!');
     }
 
 }

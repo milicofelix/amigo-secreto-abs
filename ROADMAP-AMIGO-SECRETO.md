@@ -108,7 +108,7 @@ Commit sugerido — `git c "feat: unifica a revelação com convites privados"`
 
 Em **Grupos → Gerenciar → Revelação coletiva**, é possível agendar a data e hora. Em novos sorteios sem horário agendado, vale a meia-noite após o dia do evento, no fuso da aplicação. Se o grupo também estiver sem data do evento, a revelação coletiva fica bloqueada até o agendamento. O resultado individual fica disponível pelo convite após confirmar o sorteio.
 
-O criador pode cancelar um sorteio ativo antes da revelação coletiva, com motivo obrigatório. O cancelamento retira o resultado do portal, reinicia os estados de presente e libera a lista para ajustes e um novo sorteio. O histórico fica no painel do grupo e registra confirmações, cancelamentos e o processamento dos avisos. Grupos com histórico ficam protegidos contra exclusão.
+O criador pode cancelar um sorteio ativo antes da revelação coletiva, com motivo obrigatório. O cancelamento retira o resultado do portal, reinicia os estados de presente e libera a lista para ajustes e um novo sorteio. O histórico fica no painel do grupo e registra confirmações, cancelamentos e o processamento dos avisos. Em **Meus Grupos**, o criador pode excluir o grupo após confirmar a remoção definitiva dos participantes, sorteios, resultados e conversas daquele grupo.
 
 ### Teste manual no navegador
 
