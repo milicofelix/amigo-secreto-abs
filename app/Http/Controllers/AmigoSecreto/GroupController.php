@@ -72,9 +72,18 @@ class GroupController extends Controller
      */
     public function edit(Group $group)
     {
-        $group->load('participants.identity:id,email,phone');
         $activeDraw = $group->draws()->active()->latest('id')->first();
         $hasCompletedDraw = $activeDraw !== null;
+        $participantQuery = $group->participants()->with('identity:id,email,phone')->orderBy('id');
+        if ($hasCompletedDraw) {
+            $participantRows = $participantQuery->paginate(5, pageName: 'participantes')
+                ->withQueryString()->fragment('group-participants');
+            $participantCount = $participantRows->total();
+        } else {
+            $participantRows = $participantQuery->get();
+            $participantCount = $participantRows->count();
+            $group->setRelation('participants', $participantRows);
+        }
         $drawHistory = $group->draws()->where('status', 'completed')->withCount('pairSnapshots')
             ->latest('id')->simplePaginate(8, pageName: 'sorteios');
         $notificationCounts = DrawNotification::whereIn('draw_id', $drawHistory->getCollection()->modelKeys())
@@ -89,6 +98,7 @@ class GroupController extends Controller
 
         return view('amigo-secreto.groups.edit', compact(
             'group', 'activeDraw', 'hasCompletedDraw', 'history', 'drawHistory', 'joinRequests', 'notificationCounts',
+            'participantRows', 'participantCount',
         ) + $group->drawReadiness());
     }
 
