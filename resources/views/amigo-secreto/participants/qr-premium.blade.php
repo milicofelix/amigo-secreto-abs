@@ -144,7 +144,7 @@
 
         @unless ($participant->identity_id)
             <div class="invite-actions">
-                <form method="POST" action="{{ route('participants.invite.store', [$group, $participant], absolute: false) }}"
+                <form method="POST" action="{{ route('participants.invite.store', [$group, $participant, 'origem' => $origin], absolute: false) }}"
                       @if ($participant->hasActiveInvite()) onsubmit="return confirm('Substituir este convite?')" @endif>
                     @csrf
                     <button type="submit">
@@ -153,7 +153,7 @@
                     </button>
                 </form>
                 @if ($participant->pwa_access_hash)
-                    <form method="POST" action="{{ route('participants.invite.destroy', [$group, $participant], absolute: false) }}"
+                    <form method="POST" action="{{ route('participants.invite.destroy', [$group, $participant, 'origem' => $origin], absolute: false) }}"
                           onsubmit="return confirm('Revogar este convite?')">
                         @csrf
                         @method('DELETE')
@@ -165,7 +165,7 @@
             </div>
         @endunless
 
-        <a class="invite-back" href="{{ route('groups.edit', $group, absolute: false) }}">← Voltar ao grupo</a>
+        <a class="invite-back" href="{{ route($origin === 'sorteio' ? 'draw.show' : 'groups.edit', $group, absolute: false) }}">← Voltar</a>
     </div>
 </section>
 @endsection

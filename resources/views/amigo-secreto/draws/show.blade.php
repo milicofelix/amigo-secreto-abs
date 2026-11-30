@@ -73,7 +73,7 @@
                             @endif
 
                             @can('manage', $group)
-                                <a href="{{ route('participants.qr', [$group, $participant]) }}" class="draw-button draw-button-outline"
+                                <a href="{{ route('participants.qr', [$group, $participant, 'origem' => 'sorteio']) }}" class="draw-button draw-button-outline"
                                    aria-label="Gerenciar convite de {{ $participant->name }}">
                                     <svg class="draw-icon" aria-hidden="true"><use href="#draw-mail"/></svg>
                                     Gerenciar convite

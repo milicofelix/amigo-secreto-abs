@@ -42,6 +42,27 @@ class AmigoSecretoBackNavigationTest extends TestCase
         }
     }
 
+    public function test_invitation_opened_from_draw_result_keeps_the_return_link_after_changes(): void
+    {
+        $this->signInOrganizer();
+        $group = $this->ownedGroup(['name' => 'Grupo', 'event_date' => now()->addWeek()->toDateString()]);
+        $member = $group->participants()->create(['name' => 'Participante']);
+        $receiver = $group->participants()->create(['name' => 'Outra pessoa']);
+        $draw = $group->draws()->create(['drawn_at' => now(), 'status' => 'completed']);
+        $draw->assignments()->create(['giver_id' => $member->id, 'receiver_id' => $receiver->id]);
+
+        $parameters = [$group, $member, 'origem' => 'sorteio'];
+        $invite = route('participants.qr', $parameters);
+        $result = route('draw.show', $group, absolute: false);
+        $backLink = 'class="invite-back" href="'.$result.'">← Voltar</a>';
+        $this->get($result)->assertOk()->assertSee($invite);
+        $this->get($invite)->assertOk()->assertSee($backLink, false);
+        $this->post(route('participants.invite.store', $parameters))->assertRedirect($invite);
+        $this->get($invite)->assertOk()->assertSee($backLink, false)->assertSee('Revogar convite');
+        $this->delete(route('participants.invite.destroy', $parameters))->assertRedirect($invite);
+        $this->get($invite)->assertOk()->assertSee($backLink, false);
+    }
+
     public function test_starter_wheel_opens_after_every_drawn_participant_has_checked_their_result(): void
     {
         $this->signInOrganizer();

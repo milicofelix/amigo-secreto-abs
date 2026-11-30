@@ -10,11 +10,13 @@ use App\Services\ParticipantPhone;
 use App\Services\ParticipantWhatsApp;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\PngWriter;
+use Illuminate\Http\Request;
 
 class ParticipantInvitationController extends Controller
 {
-    public function show(Group $group, Participant $participant)
+    public function show(Request $request, Group $group, Participant $participant)
     {
+        $origin = $this->getOrigin($request);
         $verified = $participant->requiresVerifiedIdentity();
         $requiresEmail = $verified && !$participant->identity_id && !ParticipantWhatsApp::enabled();
         $needsReplacement = $verified && !$participant->identity_id && $participant->hasActiveInvite()
@@ -28,27 +30,33 @@ class ParticipantInvitationController extends Controller
         ) : null;
 
         return response()->view('amigo-secreto.participants.qr-premium', compact(
-            'group', 'participant', 'verified', 'requiresEmail', 'needsReplacement', 'code', 'url', 'qr', 'whatsAppShareUrl'
+            'group', 'participant', 'verified', 'requiresEmail', 'needsReplacement', 'code', 'url', 'qr', 'whatsAppShareUrl', 'origin'
         ))->header('Cache-Control', 'private, no-store')
             ->header('Referrer-Policy', 'no-referrer');
     }
 
-    public function store(Group $group, Participant $participant, ParticipantInvitation $invitations)
+    public function store(Request $request, Group $group, Participant $participant, ParticipantInvitation $invitations)
     {
+        $parameters = [$group, $participant, 'origem' => $this->getOrigin($request)];
         if (!$invitations->issue($participant, replace: true)) {
-            return redirect()->route('participants.qr', [$group, $participant])
+            return redirect()->route('participants.qr', $parameters)
                 ->with('invite_status', 'A conta desta participação já foi confirmada.');
         }
 
-        return redirect()->route('participants.qr', [$group, $participant])
+        return redirect()->route('participants.qr', $parameters)
             ->with('invite_status', 'Convite pronto. Você pode voltar a esta tela para copiar o link.');
     }
 
-    public function destroy(Group $group, Participant $participant, ParticipantInvitation $invitations)
+    public function destroy(Request $request, Group $group, Participant $participant, ParticipantInvitation $invitations)
     {
         $invitations->revoke($participant);
 
-        return redirect()->route('participants.qr', [$group, $participant])
+        return redirect()->route('participants.qr', [$group, $participant, 'origem' => $this->getOrigin($request)])
             ->with('invite_status', 'Convite revogado. As sessões que usavam esse convite foram encerradas.');
+    }
+
+    private function getOrigin(Request $request): ?string
+    {
+        return $request->query('origem') === 'sorteio' ? 'sorteio' : null;
     }
 }
