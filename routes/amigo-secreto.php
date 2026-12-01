@@ -16,12 +16,14 @@ use App\Http\Controllers\AmigoSecreto\RestrictionController;
 use App\Http\Controllers\AmigoSecreto\RevealController;
 use App\Http\Controllers\AmigoSecreto\SuperAdminGroupsController;
 use App\Http\Controllers\AmigoSecreto\SuperAdminOrganizerRequestsController;
+use App\Http\Middleware\CountUniqueVisitor;
 use App\Http\Middleware\VerifyPwaParticipant;
 use App\Http\Middleware\ViewAmigoSecretoGroup;
 use App\Models\AmigoSecreto\Group;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', [DashboardController::class, 'home'])->middleware(VerifyPwaParticipant::class)->name('home');
+Route::get('/', [DashboardController::class, 'home'])
+    ->middleware([VerifyPwaParticipant::class, CountUniqueVisitor::class])->name('home');
 
 Route::get('super-admin/grupos', [SuperAdminGroupsController::class, 'index'])
     ->middleware(['auth', 'can:access-super-admin', 'cache.headers:private;no_store'])

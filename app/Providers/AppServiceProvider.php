@@ -8,13 +8,13 @@ use App\Models\User;
 use App\Policies\AmigoSecreto\GroupPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use View;
 
 class AppServiceProvider extends ServiceProvider
 {
-    private $totalVisitors = 0;
     /**
      * Register any application services.
      */
@@ -45,14 +45,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('participant-code', fn (Request $request) => Limit::perMinute(8)->by($request->ip()));
         RateLimiter::for('participant-recovery', fn (Request $request) => Limit::perMinutes(10, 4)->by($request->ip()));
 
-        // total de visitantes únicos registrados
-        // só executa se a tabela existir
-        if (\Schema::hasTable('visitors')) {
-            $this->totalVisitors = \DB::table('visitors')->count();
-            view()->share('totalVisitors', $this->totalVisitors);
-        }
-
-         View::composer('layouts.amigo-secreto', function ($view) {
+        View::composer('layouts.amigo-secreto', function ($view) {
             $data = $view->getData();
             $group = $data['group'] ?? request()->route('group');
             $year = $data['selectedYear'] ?? ($group instanceof Group
@@ -65,6 +58,7 @@ class AppServiceProvider extends ServiceProvider
                 : collect();
             $years = $groups->toBase()->map(fn (Group $group) => $group->eventYear())
                 ->push(now()->year, $year)->unique()->sortDesc();
+            $now = now();
 
             $view->with([
                 'selectedYear' => $year,
@@ -73,10 +67,9 @@ class AppServiceProvider extends ServiceProvider
                 'allGroups' => $canConsultAllGroups
                     ? $groups->sortByDesc(fn (Group $group) => $group->eventYear())
                     : $groups->filter(fn (Group $group) => $group->eventYear() === $year),
+                'totalVisitors' => DB::table('visitors')->whereBetween('visited_at', [$now->copy()->subHours(24), $now])
+                    ->distinct()->count('ip'),
             ]);
         });
-
-        // compartilhar com todas as views
-        view()->share('totalVisitors', $this->totalVisitors);
     }
 }
