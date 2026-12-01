@@ -9,16 +9,6 @@
 
 .as-revealed-page > nav { background: linear-gradient(165deg, #9b46d8, #6425b9 62%, #4e19a1); }
 .as-revealed-page > nav > div { padding-block: .6rem; }
-.as-revealed-brand-icon {
-    display: grid;
-    place-items: center;
-    width: 2.25rem;
-    aspect-ratio: 1;
-    border-radius: .6rem;
-    background: #f8f0ff;
-    box-shadow: 0 4px 8px #29104f32;
-    font-size: 1.18rem;
-}
 .as-revealed-page > main { padding-block: clamp(.9rem, 2.6vw, 1.75rem) clamp(1.5rem, 5vw, 3.5rem); }
 .as-revealed-page > main > div {
     display: block;

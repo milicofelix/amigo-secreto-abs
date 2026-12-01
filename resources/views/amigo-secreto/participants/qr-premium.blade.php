@@ -2,7 +2,6 @@
 
 @section('title', 'Convite do participante')
 @section('private-body-class', 'as-celebration-page participant-invite-page')
-@section('private-brand-icon')<span aria-hidden="true">🎁</span>@endsection
 
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/amigo-secreto-celebration.css') }}?v=1">

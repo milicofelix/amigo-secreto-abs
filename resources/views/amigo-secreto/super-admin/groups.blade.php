@@ -3,7 +3,6 @@
 @section('title', 'Super Admin · Grupos')
 @section('layout-class', 'super-groups-page')
 @section('layout-brand', 'Amigo Secreto ABS')
-@section('layout-logo')<span class="super-groups-brand" aria-hidden="true">🎁</span>@endsection
 
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/super-admin-groups.css') }}?v=1">

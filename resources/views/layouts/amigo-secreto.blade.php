@@ -12,9 +12,10 @@
 
     <title>@yield('title', 'Amigo Secreto')</title>
 
-    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}?v=2">
     <meta name="theme-color" content="#4f46e5">
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/pwa-icon-180.png') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v=2" type="image/x-icon">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/pwa-icon-180.png') }}?v=2">
     @if (request()->routeIs('home', 'dashboard.select'))
         <script src="{{ asset('pwa-install.js') }}" defer></script>
     @endif
@@ -38,11 +39,7 @@
             {{-- LOGO (opcional) --}}
             <a href="{{ route('home') }}"
             class="text-lg font-bold hover:text-yellow-300 flex items-center gap-2">
-                @hasSection('layout-logo')
-                    @yield('layout-logo')
-                @else
-                    <img src="{{ asset('images/pwa-icon-180.png') }}" class="w-7 h-7 rounded" alt="">
-                @endif
+                <img src="{{ asset('images/amigo-secreto-logo.png') }}?v=2" width="36" height="36" alt="" class="rounded">
                 @yield('layout-brand', 'Amigo Secreto')
             </a>
 

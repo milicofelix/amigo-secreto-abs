@@ -21,7 +21,6 @@
 }
 .participant-portal-page header a { font-weight: 650; }
 .participant-portal-page .private-brand { display: inline-flex; align-items: center; gap: .65rem; font-size: 1.25rem; white-space: nowrap; }
-.participant-portal-page .private-brand .portal-tile { width: 2.2rem; border-radius: .55rem; background: #faf7ff; font-size: 1rem; }
 .participant-portal-page header nav { gap: .2rem .4rem; }
 .participant-portal-page header nav a { padding: .4rem .65rem; border-radius: .55rem; }
 .participant-portal-page header nav a:is(:hover, [aria-current="page"]) { background: #ffffff30; }

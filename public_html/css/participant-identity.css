@@ -7,7 +7,6 @@
 }
 
 .identity-page .private-brand { display: inline-flex; align-items: center; gap: .6rem; font-size: 1.1rem; letter-spacing: -.02em; }
-.identity-page .private-brand span { font-size: 1.6rem; }
 .identity-page > header nav { font-size: .83rem; }
 .identity-page > main { width: min(calc(100% - 2rem), 54rem); margin: .25rem auto 2rem; }
 

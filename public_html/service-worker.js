@@ -1,7 +1,7 @@
 const CACHE_PREFIX = 'amigo-secreto-offline-';
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 const OFFLINE_PAGE = new URL('offline.html', self.registration.scope).href;
-const OFFLINE_ICON = new URL('images/pwa-icon-192.png', self.registration.scope).href;
+const OFFLINE_ICON = new URL('images/pwa-icon-192.png?v=2', self.registration.scope).href;
 const OFFLINE_FILES = [OFFLINE_PAGE, OFFLINE_ICON];
 
 self.addEventListener('install', (event) => {

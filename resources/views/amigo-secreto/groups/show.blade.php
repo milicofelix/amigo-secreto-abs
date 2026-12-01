@@ -2,7 +2,6 @@
 
 @section('title', 'Consulta do grupo — '.$group->name)
 @section('layout-class', 'super-groups-page as-group-consultation')
-@section('layout-logo')<span class="super-groups-brand" aria-hidden="true">🎁</span>@endsection
 
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/super-admin-groups.css') }}?v=1">

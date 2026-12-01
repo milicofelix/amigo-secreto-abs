@@ -3,7 +3,6 @@
 @section('title', 'Amigo Secreto ABS')
 @section('layout-class', 'as-groups-page as-landing-page')
 @section('layout-brand', 'Amigo Secreto ABS')
-@section('layout-logo')<span class="as-landing-brand-icon" aria-hidden="true">🎁</span>@endsection
 
 @section('layout-nav-start')
     <a href="{{ route('home', absolute: false) }}" class="as-landing-nav-current" aria-current="page">Início</a>
