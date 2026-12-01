@@ -4,10 +4,12 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\OrganizerRequestController;
+use App\Http\Middleware\CountUniqueVisitor;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['guest', 'cache.headers:private;no_store'])->group(function () {
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
+        ->middleware(CountUniqueVisitor::class)
         ->name('login');
 
     Route::post('login', [AuthenticatedSessionController::class, 'store']);

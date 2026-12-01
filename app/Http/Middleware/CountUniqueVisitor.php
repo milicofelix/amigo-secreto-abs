@@ -4,37 +4,33 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
-use Carbon\Carbon;
 
 class CountUniqueVisitor
 {
-    /**
-     * Handle an incoming request.
-     *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
-     */
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->is('meu-amigo', 'meu-amigo/*', 'participante/acesso*', 'reveal/*', 'participant/status/*')) {
+        $ip = $request->ip();
+        $agent = $request->userAgent();
+
+        if (!$request->isMethod('GET') || !$ip || !$agent || $request->expectsJson()
+            || $request->user()?->is_organizer
+            || preg_match('/bot|crawler|spider|slurp|facebookexternalhit|curl|wget|headlesschrome/i', $agent)
+            || str_contains(strtolower($request->header('Sec-Purpose', '').' '.$request->header('Purpose', '')), 'prefetch')) {
             return $next($request);
         }
 
-        $ip = $request->ip();
-        $now = Carbon::now();
+        $now = now();
+        $recent = DB::table('visitors')->where('ip', $ip)
+            ->whereBetween('visited_at', [$now->copy()->subHours(24), $now])
+            ->latest('visited_at')->latest('id')->value('id');
 
-        // verifica se o IP já foi contado nas últimas 24h
-        $exists = \DB::table('visitors')
-            ->where('ip', $ip)
-            ->where('visited_at', '>=', $now->copy()->subHours(24))
-            ->exists();
-
-        // se não existir, registrar a visita
-        if (!$exists) {
-            \DB::table('visitors')->insert([
-                'ip' => $ip,
-                'visited_at' => $now,
-            ]);
+        if ($recent === null) {
+            DB::table('visitors')->insert(['ip' => $ip, 'visited_at' => $now]);
+        } else {
+            DB::table('visitors')->where('id', $recent)->where('visited_at', '<', $now)
+                ->update(['visited_at' => $now]);
         }
 
         return $next($request);

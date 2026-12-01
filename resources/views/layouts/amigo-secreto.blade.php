@@ -172,7 +172,7 @@
         </div>
 
         <div class="mt-1 text-xs text-gray-700">
-            👁️ Visitantes únicos nas últimas 24h: <strong>{{ $totalVisitors }}</strong>
+            👁️ Acessos únicos por IP nas últimas 24h: <strong>{{ $totalVisitors }}</strong>
         </div>
     </footer>
 
