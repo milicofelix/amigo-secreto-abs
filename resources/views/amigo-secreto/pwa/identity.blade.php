@@ -2,7 +2,6 @@
 
 @section('title', 'Acesso do participante')
 @section('private-body-class', 'as-celebration-page identity-page')
-@section('private-brand-icon')<span aria-hidden="true">🎁</span>@endsection
 
 <x-amigo-secreto-form-assets />
 

@@ -2,7 +2,6 @@
 
 @section('title', 'Amigos revelados — '.$group->name)
 @section('layout-class', 'as-groups-page as-revealed-page')
-@section('layout-logo')<span class="as-revealed-brand-icon" aria-hidden="true">🎁</span>@endsection
 
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/groups-list.css') }}?v=2">

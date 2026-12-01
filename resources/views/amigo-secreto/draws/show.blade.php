@@ -3,7 +3,6 @@
 @section('title', 'Resultado do Sorteio')
 @section('layout-class', 'as-celebration-page draw-results-page')
 @section('layout-brand', 'Amigo Secreto ABS')
-@section('layout-logo')<span class="draw-brand-icon" aria-hidden="true">🎁</span>@endsection
 
 @section('layout-role')
     @can('manage', $group)

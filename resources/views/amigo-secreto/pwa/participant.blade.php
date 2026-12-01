@@ -2,9 +2,6 @@
 
 @section('title', 'Meu Amigo Secreto')
 @section('private-body-class', 'participant-portal-page')
-@section('private-brand-icon')
-    <span class="portal-tile"><svg class="portal-icon" aria-hidden="true"><use href="#portal-gift"/></svg></span>
-@endsection
 
 <x-amigo-secreto-form-assets />
 

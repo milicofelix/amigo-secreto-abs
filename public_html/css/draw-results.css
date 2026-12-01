@@ -3,7 +3,6 @@
 .draw-results-page > nav > div, .draw-results-page > main > div { max-width: 58rem; }
 .draw-results-page > nav > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; margin-inline: auto; padding: .85rem 1rem 0; }
 .draw-results-page > nav > div > a { display: inline-flex; align-items: center; gap: .55rem; color: #fff; font-weight: 750; text-decoration: none; }
-.draw-brand-icon { font-size: 1.55rem; }
 .draw-results-page > nav > div > div { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
 .draw-results-page > nav > div > div > a,
 .draw-results-page > nav summary,
