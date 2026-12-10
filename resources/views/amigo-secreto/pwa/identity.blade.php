@@ -99,11 +99,11 @@
             @endunless
             @if ($whatsAppPending)
                 @if ($whatsAppReference)
-                    <p>Referência da solicitação <strong>{{ $whatsAppReference }}</strong>. Informe essa referência ao organizador para ele localizar seu pedido.</p>
+                    <p>Referência da solicitação <strong>{{ $whatsAppReference }}</strong>. Envie essa referência ao organizador. Ele envia o código numérico em uma mensagem no WhatsApp.</p>
                 @endif
                 <form method="POST" action="{{ route('participant.identity.whatsapp.verify', absolute: false) }}">
                     @csrf
-                    <label for="identity-otp">Código de 6 dígitos do WhatsApp</label>
+                    <label for="identity-otp">Código de 6 dígitos recebido no WhatsApp</label>
                     <input id="identity-otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code"
                            pattern="[0-9]{6}" maxlength="6" required>
                     @if (session('participant_whatsapp.joining'))
@@ -124,7 +124,7 @@
                     <input id="identity-phone" name="phone" type="tel" autocomplete="tel" maxlength="32" required
                            placeholder="(11) 98899-8877" aria-describedby="identity-phone-help" data-phone-br>
                     <p id="identity-phone-help">Digite o DDD e os 9 dígitos do celular.</p>
-                    <label for="identity-whatsapp-invite">Código de ingresso, se houver</label>
+                    <label for="identity-whatsapp-invite">Código do convite individual (primeiro acesso)</label>
                     <input id="identity-whatsapp-invite" name="invite" type="text" autocomplete="off" maxlength="24">
                     @unless ($whatsAppEnabled)
                         <p>Use o convite individual no primeiro acesso. Se já entrou no grupo, informe só seu celular.</p>

@@ -54,7 +54,7 @@ class AmigoSecretoWhatsAppIdentityTest extends TestCase
             ->assertSessionMissing('participant_identity')->assertSessionMissing('pwa_participant');
         Http::assertNothingSent();
         $this->post($form, ['phone' => '+55 (11) 99999-0011', 'invite' => $invite])->assertRedirect();
-        $this->get(route('participant.identity'))->assertSee('Código de 6 dígitos do WhatsApp');
+        $this->get(route('participant.identity'))->assertSee('Código de 6 dígitos recebido no WhatsApp');
         Http::assertSent(fn (Request $message) => $message->url() === 'https://graph.facebook.com/v27.0/100/messages'
             && $message['to'] === '5511999990011'
             && $message['template']['name'] === 'confirmar_participante'
@@ -155,12 +155,16 @@ class AmigoSecretoWhatsAppIdentityTest extends TestCase
         $verify = route('participant.identity.whatsapp.verify');
         $invite = app(ParticipantInvitation::class)->issue($member);
 
-        $this->post($form, ['phone' => '11999990022', 'invite' => $invite])->assertRedirect();
+        $inviteUrl = route('participant.identity').'#ingresso='.$invite.'&canal=whatsapp';
+        $this->post($form, ['phone' => '1199990011', 'invite' => $invite])
+            ->assertRedirect($inviteUrl)->assertSessionHasErrors('phone');
+        $this->post($form, ['phone' => '11999990022', 'invite' => $invite])
+            ->assertRedirect($inviteUrl)->assertSessionHasErrors('phone')->assertSessionMissing('participant_whatsapp');
         $this->assertDatabaseCount('participant_identity_links', 0);
         $this->post($form, ['phone' => '11999990011', 'invite' => $invite])->assertSessionHas('identity_status');
         $proof = ParticipantIdentityLink::sole();
         $pending = session('participant_whatsapp');
-        $this->get($qr)->assertSee($proof->assistedReference())
+        $this->get($qr)->assertSee($proof->assistedReference())->assertSee('Código de 6 dígitos')
             ->assertViewHas('assistedRequests', fn ($requests) => str_starts_with($requests[0]['url'], 'https://wa.me/5511999990011?text='));
         $this->withSession(['participant_whatsapp' => null])->post($verify, ['otp' => $proof->assisted_code])
             ->assertSessionHasErrors('otp');
