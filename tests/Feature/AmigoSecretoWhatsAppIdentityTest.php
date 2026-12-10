@@ -82,6 +82,37 @@ class AmigoSecretoWhatsAppIdentityTest extends TestCase
         $this->get(route('pwa.participant'))->assertSee('Você tirou');
     }
 
+    public function test_organizer_can_draw_a_phone_only_participant_before_whatsapp_verification_is_enabled(): void
+    {
+        $this->fakeWhatsApp();
+        config(['services.whatsapp.auth_enabled' => false]);
+        $this->signInOrganizer();
+        $group = $this->ownedGroup(['name' => 'Grupo com participantes sem e-mail']);
+        $group->forceFill(['participant_identity_required_at' => now()])->save();
+        $member = $group->participants()->create(['name' => 'Ana', 'whatsapp' => '(11) 99999-0011']);
+        $other = $group->participants()->create(['name' => 'Bia', 'email' => 'bia@example.test']);
+
+        $this->patchJson(route('participants.respond', [$group, $member]), ['response' => 'confirmed'])->assertOk();
+        $this->patchJson(route('participants.respond', [$group, $other]), ['response' => 'confirmed'])
+            ->assertOk()->assertJsonPath('draw_blocked', false);
+        $this->get(route('groups.edit', $group))->assertOk()->assertSee('Quem só tem celular pode participar do sorteio.');
+        $this->postJson(route('draw.check', $group))->assertOk();
+        $this->post(route('draw.store', $group))->assertRedirect(route('draw.show', $group));
+        $this->assertNull($member->fresh()->identity_id);
+        $this->assertNotNull($member->fresh()->expected_identity_phone_hash);
+        $this->post(route('participants.invite.store', [$group, $member]))->assertSessionHasErrors('invite');
+        Http::assertNothingSent();
+
+        config(['services.whatsapp.auth_enabled' => true]);
+        $invite = app(ParticipantInvitation::class)->issue($member);
+        $this->assertNotNull($invite);
+        $this->post(route('participant.identity.whatsapp'), ['phone' => '11999990022', 'invite' => $invite])->assertRedirect();
+        Http::assertNothingSent();
+        $this->post(route('participant.identity.whatsapp'), ['phone' => '11999990011', 'invite' => $invite])->assertRedirect();
+        $this->post(route('participant.identity.whatsapp.verify'), ['otp' => $this->lastCode()])->assertRedirect(route('pwa.participant'));
+        $this->get(route('pwa.participant'))->assertSee('Você tirou')->assertSee('Bia');
+    }
+
     public function test_expired_challenges_and_a_sixth_attempt_cannot_authenticate(): void
     {
         $this->fakeWhatsApp();

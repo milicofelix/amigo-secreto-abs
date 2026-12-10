@@ -2,10 +2,13 @@
 
 namespace App\Models\AmigoSecreto;
 
+use App\Services\ParticipantPhone;
+use App\Services\ParticipantWhatsApp;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Database\Eloquent\Model;
@@ -100,25 +103,46 @@ class Group extends Model
         return $this->participants()->where('participation_status', Participant::PARTICIPATION_PENDING);
     }
 
-    public function eligibleParticipants(): HasMany
+    public function eligibleParticipants(): Collection
     {
-        return $this->confirmedParticipants()->where(function (Builder $participants) {
-            $participants->whereNotNull('identity_id');
-            if (!$this->participant_identity_required_at) {
-                $participants->orWhere(fn (Builder $legacy) => $legacy
-                    ->whereNull('expected_identity_hash')->whereNull('expected_identity_phone_hash'));
+        $members = $this->participants()->with('identity:id,email_hash,phone_hash')->orderBy('id')->get()
+            ->each(fn (Participant $member) => $member->setRelation('group', $this));
+        $contactCounts = $members->flatMap(fn (Participant $member) => array_unique(array_filter([
+            $member->email_lookup_hash, $member->expected_identity_hash, $member->invite_identity_hash, $member->identity?->email_hash,
+            ParticipantPhone::lookupHash($member->whatsapp), $member->expected_identity_phone_hash,
+            $member->invite_identity_phone_hash, $member->identity?->phone_hash,
+        ])))->countBy();
+
+        return $members->filter(function (Participant $member) use ($contactCounts) {
+            if ($member->participation_status !== Participant::PARTICIPATION_CONFIRMED) {
+                return false;
             }
-        });
+            if ($member->identity_id || !$member->requiresVerifiedIdentity()) {
+                return true;
+            }
+
+            $email = $member->drawVerificationEmailHash();
+            $phone = $member->drawVerificationPhoneHash();
+
+            return $member->organizer_response_at && ($email || $phone)
+                && (!$email || $contactCounts->get($email) === 1)
+                && (!$phone || $contactCounts->get($phone) === 1);
+        })->values();
     }
 
     public function drawReadiness(): array
     {
-        $eligibleCount = $this->eligibleParticipants()->count();
+        $eligible = $this->eligibleParticipants();
+        $eligibleCount = $eligible->count();
         $pendingCount = $this->pendingParticipants()->count();
         $awaitingIdentityCount = $this->confirmedParticipants()->count() - $eligibleCount;
+        $toVerify = $eligible->filter(fn (Participant $member) => !$member->identity_id && $member->requiresVerifiedIdentity());
+        $verifyAfterDrawCount = $toVerify->count();
+        $whatsappAccessUnavailable = !ParticipantWhatsApp::enabled()
+            && $toVerify->contains(fn (Participant $member) => !$member->drawVerificationEmailHash());
         $drawBlocked = $pendingCount > 0 || $awaitingIdentityCount > 0 || $eligibleCount < 2;
 
-        return compact('eligibleCount', 'pendingCount', 'awaitingIdentityCount', 'drawBlocked');
+        return compact('eligibleCount', 'pendingCount', 'awaitingIdentityCount', 'verifyAfterDrawCount', 'whatsappAccessUnavailable', 'drawBlocked');
     }
 
     // 🔹 Um grupo pode ter várias restrições

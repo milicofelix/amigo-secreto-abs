@@ -47,6 +47,16 @@ class AsDrawController extends Controller
                 $participants = $this->participantsReadyForDraw($locked)->keyBy('id');
                 $pairs = $matcher->match($participants, $locked->restrictions()->get());
 
+                // O convite emitido depois do sorteio deve exigir o mesmo contato autorizado aqui.
+                foreach ($participants as $participant) {
+                    if (!$participant->identity_id && $participant->requiresVerifiedIdentity()) {
+                        $participant->forceFill([
+                            'expected_identity_hash' => $participant->drawVerificationEmailHash(),
+                            'expected_identity_phone_hash' => $participant->drawVerificationPhoneHash(),
+                        ])->save();
+                    }
+                }
+
                 $release = $locked->collective_reveal_at ? $locked->collectiveRevealAt() : $locked->eventDayEndsAt();
 
                 $draw = $locked->draws()->create([
@@ -96,9 +106,9 @@ class AsDrawController extends Controller
             throw ValidationException::withMessages(['draw' => 'Há participações pendentes. Marque quem vai participar ou quem não vai participar na lista de participantes.']);
         }
 
-        $participants = $group->eligibleParticipants()->orderBy('id')->get(['id', 'name']);
+        $participants = $group->eligibleParticipants();
         if ($participants->count() < $group->confirmedParticipants()->count()) {
-            throw ValidationException::withMessages(['draw' => 'Há participantes confirmados com conta ainda não verificada. Peça que confirmem o contato pelo convite individual.']);
+            throw ValidationException::withMessages(['draw' => 'Há participantes confirmados sem conta verificada ou sem um contato individual válido. Confira o e-mail ou celular cadastrado e a confirmação feita pelo organizador.']);
         }
 
         return $participants;

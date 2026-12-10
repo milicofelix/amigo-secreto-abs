@@ -119,6 +119,9 @@ class ParticipantInvitation
             $expectedPhone = ParticipantPhone::lookupHash($participant->whatsapp);
         }
         if ($verified && !$expected && !$whatsAppEnabled) {
+            if ($expectedPhone) {
+                throw ValidationException::withMessages(['invite' => 'A confirmação pelo WhatsApp está desativada. Quem só tem celular pode participar do sorteio, mas precisa da confirmação por WhatsApp para consultar o resultado pelo app.']);
+            }
             throw ValidationException::withMessages(['invite' => 'Cadastre ou autorize um e-mail do participante para emitir o convite. A confirmação é feita pelo e-mail.']);
         }
 

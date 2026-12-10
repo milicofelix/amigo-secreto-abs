@@ -17,7 +17,7 @@ O convite abre o ingresso no grupo. O resultado individual exige a sessão da co
 
 ### Preparação e transição
 
-Novos grupos criados no painel usam identidade verificada por padrão. Antes de confirmar o sorteio, reúna pelo menos dois participantes vinculados com participação confirmada e resolva as participações pendentes. Configure a entrega por e-mail. Com fila assíncrona, o e-mail usa `emails`. O transporte de e-mail em log serve para desenvolvimento. A migração de esquema mantém os grupos antigos no modo anterior.
+Novos grupos criados no painel usam identidade verificada por padrão. Antes de confirmar o sorteio, resolva todas as participações pendentes. Grupos com identidade verificada precisam de pelo menos dois participantes confirmados, com conta vinculada ou com presença registrada pelo organizador e um e-mail ou celular individual cadastrado. Neste último caso, o titular confirma o contato pelo convite individual para consultar o resultado. Participantes com apenas celular podem integrar o sorteio com a confirmação por WhatsApp desativada. A consulta individual pelo app depende da ativação desse canal. Configure a entrega por e-mail. Com fila assíncrona, o e-mail usa `emails`. O transporte de e-mail em log serve para desenvolvimento. A migração de esquema mantém os grupos antigos no modo anterior.
 
 Em **Gerenciar convite**, use **Abrir conversa no WhatsApp** para compartilhar um convite individual quando houver um celular válido cadastrado. Confira o destinatário e toque em **Enviar** no WhatsApp. O participante confirma o ingresso pelo e-mail autorizado. Mantenha `WHATSAPP_AUTH_ENABLED=false` nesta versão.
 
@@ -106,7 +106,7 @@ Commit sugerido — `git c "feat: registra e reprocessa avisos do sorteio"`
 **Objetivo**  
 Reduzir o trabalho do organizador e dar autonomia ao participante na lista de presentes.
 
-- [x] Permitir que a pessoa confirme ou recuse a participação. O organizador pode registrar uma decisão por participante no painel do próprio grupo. A verificação e o sorteio exigem que todas as participações cadastradas estejam decididas e que os confirmados atendam ao requisito de identidade do grupo.
+- [x] Permitir que a pessoa confirme ou recuse a participação. O organizador pode registrar uma decisão por participante no painel do próprio grupo. A verificação e o sorteio exigem que todas as participações cadastradas estejam decididas e que os confirmados atendam ao requisito de acesso do grupo. O organizador pode confirmar a presença antes de o titular verificar o contato, desde que o e-mail ou celular seja individual.
 - [x] Adicionar uma verificação de viabilidade antes da confirmação. Explicar conflitos de restrições sem mostrar ou gravar uma prévia dos pares.
 - [x] Permitir que cada participante sorteado atualize a própria lista de desejos. O amigo secreto vê a versão atual no portal.
 
