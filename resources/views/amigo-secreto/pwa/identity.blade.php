@@ -122,7 +122,8 @@
                     @endif
                     <label for="identity-phone">Seu celular com DDD</label>
                     <input id="identity-phone" name="phone" type="tel" autocomplete="tel" maxlength="32" required
-                           placeholder="(11) 99999-9999">
+                           placeholder="(11) 98899-8877" aria-describedby="identity-phone-help" data-phone-br>
+                    <p id="identity-phone-help">Digite o DDD e os 9 dígitos do celular.</p>
                     <label for="identity-whatsapp-invite">Código de ingresso, se houver</label>
                     <input id="identity-whatsapp-invite" name="invite" type="text" autocomplete="off" maxlength="24">
                     @unless ($whatsAppEnabled)
@@ -187,7 +188,8 @@
                         <form method="POST" action="{{ route('participant.identity.phone', absolute: false) }}">
                             @csrf
                             <label for="identity-new-phone">Celular com DDD</label>
-                            <input id="identity-new-phone" name="phone" type="tel" autocomplete="tel" maxlength="32" required>
+                            <input id="identity-new-phone" name="phone" type="tel" autocomplete="tel" maxlength="32" required
+                                   placeholder="(11) 98899-8877" data-phone-br>
                             <button class="secondary">Enviar código de confirmação</button>
                         </form>
                     </details>
