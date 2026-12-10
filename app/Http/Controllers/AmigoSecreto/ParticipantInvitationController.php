@@ -26,6 +26,14 @@ class ParticipantInvitationController extends Controller
                 ? $participant->identity?->phone_hash && !$participant->identity->email_hash
                 : $participant->drawVerificationPhoneHash() && !$participant->drawVerificationEmailHash());
         $assistedRequests = $assistedPhone ? $assistance->pending($participant) : [];
+        if ($request->boolean('atualizar_codigos') && $request->ajax()) {
+            abort_unless($assistedPhone, 403);
+
+            return response()->view('amigo-secreto.participants.whatsapp-requests', compact('assistedRequests'))
+                ->header('Cache-Control', 'private, no-store')
+                ->header('Referrer-Policy', 'no-referrer');
+        }
+
         $assistedAccessUrl = $assistedPhone && $participant->identity_id
             ? route('participant.identity', ['grupo' => $group->id]).'#whatsapp' : null;
         $revealCode = ParticipantInvitation::isRevealCode($participant->invite_code);
