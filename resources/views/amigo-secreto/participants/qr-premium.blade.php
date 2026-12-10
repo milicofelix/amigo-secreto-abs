@@ -157,20 +157,34 @@
     @endif
 
     @if ($assistedPhone)
-        <section class="invite-note" aria-labelledby="assisted-whatsapp-title">
+        <section id="codigos-whatsapp" class="invite-note" aria-labelledby="assisted-whatsapp-title">
             <div>
                 <h2 id="assisted-whatsapp-title">Códigos solicitados pelo WhatsApp</h2>
                 @forelse ($assistedRequests as $accessRequest)
-                    <p>Solicitação <strong>{{ $accessRequest['reference'] }}</strong> · Válida até {{ $accessRequest['expires']->format('H:i') }}</p>
+                    <p>Referência <strong>{{ $accessRequest['reference'] }}</strong> · Válido até {{ $accessRequest['expires']->format('H:i') }}</p>
+                    <div class="invite-block" data-copy-link="Código">
+                        <label for="whatsapp-code-{{ $loop->iteration }}">Código de 6 dígitos</label>
+                        <div class="invite-copy-field">
+                            <input id="whatsapp-code-{{ $loop->iteration }}" type="text" readonly value="{{ $accessRequest['code'] }}">
+                            <button type="button" aria-label="Copiar código de 6 dígitos"><svg class="invite-icon" aria-hidden="true"><use href="#invite-copy"/></svg></button>
+                        </div>
+                        <p class="invite-copy-status" role="status"></p>
+                    </div>
                     <a class="button invite-share" href="{{ $accessRequest['url'] }}" target="_blank" rel="noopener noreferrer">
                         <svg class="invite-icon" aria-hidden="true"><use href="#invite-whatsapp"/></svg> Abrir WhatsApp para enviar código
                     </a>
                 @empty
-                    <p>Nenhum código pendente. Atualize esta página depois que o participante solicitar o código.</p>
+                    <p>Nenhum código pendente. No primeiro acesso, o participante precisa abrir o convite individual e informar o celular cadastrado. Atualize a lista depois que ele enviar a solicitação.</p>
                 @endforelse
                 @if ($assistedRequests)
                     <p>Confira a referência com o participante e envie a mensagem na conversa com o número cadastrado.</p>
                 @endif
+                <form method="GET" action="{{ route('participants.qr', [$group, $participant], absolute: false) }}#codigos-whatsapp">
+                    @if ($origin)
+                        <input type="hidden" name="origem" value="{{ $origin }}">
+                    @endif
+                    <button type="submit" class="secondary">Atualizar lista</button>
+                </form>
             </div>
         </section>
     @endif

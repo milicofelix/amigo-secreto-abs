@@ -44,7 +44,7 @@ class AssistedParticipantWhatsApp
                 $message = "Seu código de acesso ao Amigo Secreto ({$participant->group->name}) é {$link->assisted_code}.\n"
                     ."Solicitação {$reference}. Digite o código na tela onde você o solicitou.";
 
-                return ['reference' => $reference, 'expires' => $link->expires_at,
+                return ['reference' => $reference, 'code' => $link->assisted_code, 'expires' => $link->expires_at,
                     'url' => 'https://wa.me/'.$phone.'?text='.rawurlencode($message)];
             })->all();
     }
