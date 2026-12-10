@@ -14,7 +14,22 @@ class ParticipantInvitation
 
     public const RECOVERY_LENGTH = 48;
 
+    public const REVEAL_CODE_PATTERN = 'R[A-Za-z0-9]{24}-[1-9][0-9]{0,19}';
+
     private const CLEAR_RECOVERY = ['invite_recovery_hash' => null, 'invite_recovery_expires_at' => null];
+
+    public function usesOneTimeReveal(Participant $participant): bool
+    {
+        return $participant->requiresVerifiedIdentity()
+            && !$participant->identity_id
+            && !$participant->drawVerificationEmailHash()
+            && (!ParticipantWhatsApp::enabled() || !$participant->drawVerificationPhoneHash());
+    }
+
+    public static function isRevealCode(?string $code): bool
+    {
+        return $code !== null && preg_match('/\A'.self::REVEAL_CODE_PATTERN.'\z/', $code) === 1;
+    }
 
     public function issue(Participant $participant, bool $replace = false): ?string
     {
@@ -108,8 +123,63 @@ class ParticipantInvitation
                 ->where('join_invite_expires_at', '>', now())->exists();
     }
 
+    public function redeemRevealCode(string $code): array
+    {
+        $hash = hash('sha256', $code);
+        $participant = Participant::where('pwa_access_hash', $hash)->first();
+        $result = $participant?->group->withDrawLock(function (Group $group) use ($participant, $code, $hash) {
+            $current = $group->participants()->lockForUpdate()->find($participant->id);
+            if (!$current || $current->identity_id || !$current->requiresVerifiedIdentity()
+                || $current->first_revealed_at || !$current->hasActiveInvite()
+                || !hash_equals($current->pwa_access_hash, $hash)) {
+                return null;
+            }
+
+            $assignment = $current->activeAssignments()->with(['receiver' => fn ($query) => $query
+                ->select('id', 'name')->where('group_id', $group->id)])->latest('id')->first();
+            if (!$assignment?->receiver || !str_ends_with($code, '-'.$assignment->draw_id)) {
+                return null;
+            }
+
+            $current->forceFill([
+                'first_revealed_at' => now(),
+                'last_access_at' => now(),
+                'pwa_access_hash' => null,
+                'invite_code' => null,
+                'invite_expires_at' => null,
+            ])->save();
+
+            return ['groupName' => $group->name, 'receiverName' => $assignment->receiver->name];
+        });
+
+        return $result ?? throw ValidationException::withMessages([
+            'code' => 'Este código pode ter sido usado, vencido ou revogado. Confira com o organizador se a consulta já foi registrada.',
+        ]);
+    }
+
     private function writeInvite(Participant $participant): string
     {
+        if ($this->usesOneTimeReveal($participant)) {
+            $drawId = $participant->activeAssignments()->latest('id')->value('draw_id');
+            if (!$drawId || $participant->first_revealed_at) {
+                throw ValidationException::withMessages(['invite' => $participant->first_revealed_at
+                    ? 'A consulta deste resultado já foi registrada.'
+                    : 'O código de revelação fica disponível após o sorteio, para quem tem um resultado individual.']);
+            }
+
+            $code = 'R'.Str::random(self::CODE_LENGTH).'-'.$drawId;
+            $participant->forceFill([
+                'pwa_access_hash' => hash('sha256', $code),
+                'invite_code' => $code,
+                'invite_identity_hash' => null,
+                'invite_identity_phone_hash' => null,
+                'invite_expires_at' => $participant->group->inviteExpiration(),
+                ...self::CLEAR_RECOVERY,
+            ])->save();
+
+            return $code;
+        }
+
         $verified = $participant->requiresVerifiedIdentity();
         $whatsAppEnabled = ParticipantWhatsApp::enabled();
         $expected = $participant->expected_identity_hash;
@@ -119,9 +189,6 @@ class ParticipantInvitation
             $expectedPhone = ParticipantPhone::lookupHash($participant->whatsapp);
         }
         if ($verified && !$expected && !$whatsAppEnabled) {
-            if ($expectedPhone) {
-                throw ValidationException::withMessages(['invite' => 'A confirmação pelo WhatsApp está desativada. Quem só tem celular pode participar do sorteio, mas precisa da confirmação por WhatsApp para consultar o resultado pelo app.']);
-            }
             throw ValidationException::withMessages(['invite' => 'Cadastre ou autorize um e-mail do participante para emitir o convite. A confirmação é feita pelo e-mail.']);
         }
 

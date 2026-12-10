@@ -4,6 +4,8 @@
     const emailOption = document.getElementById('participant-email');
     const inviteOption = document.getElementById('participant-invite');
     const accessTabs = entry?.querySelector('.portal-access-tabs');
+    const codeInput = document.getElementById('participant-code');
+    const revealCodePattern = codeInput ? new RegExp(`^${codeInput.dataset.revealPattern}$`) : null;
 
     function selectAccessTab(index) {
         const options = [emailOption, inviteOption];
@@ -62,14 +64,22 @@
         const session = document.getElementById('participant-session');
         if (session) session.hidden = true;
 
-        const input = document.getElementById('participant-code');
         const code = fragment.get('convite');
         if (emailOption && inviteOption) selectAccessTab(1);
-        if (input && /^(?:[A-Za-z0-9]{24}|[A-Za-z0-9]{48})$/.test(code)) {
-            input.value = code;
+        if (codeInput && (/^(?:[A-Za-z0-9]{24}|[A-Za-z0-9]{48})$/.test(code) || revealCodePattern.test(code))) {
+            codeInput.value = code;
+            codeInput.dispatchEvent(new Event('input'));
         }
         return true;
     }
+
+    const revealNotice = document.getElementById('participant-reveal-notice');
+    const codeSubmit = document.getElementById('participant-code-submit');
+    codeInput?.addEventListener('input', () => {
+        const revealOnly = revealCodePattern.test(codeInput.value.trim());
+        revealNotice.hidden = !revealOnly;
+        codeSubmit.textContent = revealOnly ? 'Revelar resultado' : 'Continuar com código';
+    });
 
     window.addEventListener('hashchange', showInviteFromLink);
     window.addEventListener('pageshow', (event) => {

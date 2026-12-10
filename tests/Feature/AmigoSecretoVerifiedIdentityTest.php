@@ -189,6 +189,17 @@ class AmigoSecretoVerifiedIdentityTest extends TestCase
         $this->verifyLink($this->token('exato@example.test', $invite))->assertRedirect(route('pwa.participant'));
         $this->assertNotNull($member->fresh()->identity_id);
         $this->get(route('pwa.participant'))->assertSee('Acesso ao grupo confirmado.');
+
+        $this->post(route('pwa.participant.logout'));
+        $this->assertGuestIdentity();
+        $this->post(route('pwa.participant.recover'), ['email' => 'exato@example.test'])
+            ->assertRedirect(route('pwa.participant'))->assertSessionHas('recovery_status');
+        $recovery = $transport->messages()->last()->getOriginalMessage();
+        $this->assertSame('exato@example.test', $recovery->getTo()[0]->getAddress());
+        $this->assertMatchesRegularExpression('/#validar=[A-Za-z0-9]{48}/', $recovery->getHtmlBody());
+        preg_match('/#validar=([A-Za-z0-9]{48})/', $recovery->getHtmlBody(), $matches);
+        $this->verifyLink($matches[1])->assertRedirect(route('pwa.participant'));
+        $this->assertEquals($member->id, session('participant_identity.member'));
     }
 
     public function test_draw_waits_for_participation_decisions_and_only_the_holder_can_edit_wishes(): void

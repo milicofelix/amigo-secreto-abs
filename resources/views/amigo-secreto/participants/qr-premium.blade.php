@@ -50,13 +50,15 @@
         @else
             <p>O titular usa o celular verificado em <a href="{{ route('participant.identity', absolute: false) }}">Acesso do participante</a>, quando a confirmação por WhatsApp estiver habilitada.</p>
         @endif
-    @elseif ($needsReplacement)
+    @elseif ($revealOnly && $participant->first_revealed_at)
+        <p class="notice" role="status">Resultado já consultado em {{ $participant->first_revealed_at->format('d/m/Y H:i') }}.</p>
+    @elseif ($needsReplacement && (!$revealOnly || $canIssueReveal))
         <p class="notice">Substitua o convite anterior para vincular o novo código ao contato autorizado.</p>
     @elseif ($participant->hasActiveInvite())
         <div class="invite-state" @if (session('invite_status')) role="status" @endif>
             <span class="invite-state-check"><svg class="invite-icon" aria-hidden="true"><use href="#invite-check"/></svg></span>
             <div>
-                <strong>{{ $qr ? 'Convite pronto!' : 'Convite ativo' }}</strong>
+                <strong>{{ $activeRevealCode ? 'Código de revelação pronto' : ($qr ? 'Convite pronto!' : 'Convite ativo') }}</strong>
                 <p><svg class="invite-icon" aria-hidden="true"><use href="#invite-calendar"/></svg>
                     <span>Convite ativo até <time datetime="{{ $participant->invite_expires_at->toIso8601String() }}">{{ $participant->invite_expires_at->format('d/m/Y H:i') }}</time>.</span>
                 </p>
@@ -72,7 +74,9 @@
         <div class="invite-note">
             <svg class="invite-icon" aria-hidden="true"><use href="#invite-info"/></svg>
             <p>Envie o link, o QR ou o código somente para {{ $participant->name }}.
-                @if ($verified)
+                @if ($activeRevealCode)
+                    <span class="invite-help">A primeira pessoa que usar o código verá o resultado. A data da consulta ficará registrada e o código será invalidado.</span>
+                @elseif ($verified)
                     <span class="invite-help">{{ $requiresEmail ? 'O ingresso precisa ser confirmado pelo e-mail cadastrado.' : 'O ingresso precisa ser confirmado pelo contato autorizado.' }}</span>
                 @endif
             </p>
@@ -106,8 +110,8 @@
             <div class="invite-block-heading">
                 <span class="invite-tile"><svg class="invite-icon" aria-hidden="true"><use href="#invite-code-icon"/></svg></span>
                 <div>
-                    <label for="invite-code">{{ $verified ? 'Código de ingresso' : 'Código de acesso' }}</label>
-                    <p>{{ $participant->name }} também pode entrar usando este código.</p>
+                    <label for="invite-code">{{ $activeRevealCode ? 'Código de revelação (uso único)' : ($verified ? 'Código de ingresso' : 'Código de acesso') }}</label>
+                    <p>{{ $activeRevealCode ? 'A pessoa pode informar o código em Meu Amigo Secreto.' : $participant->name.' também pode entrar usando este código.' }}</p>
                 </div>
             </div>
             <div class="invite-copy-field">
@@ -128,8 +132,12 @@
             </a>
         </div>
     @else
-        @if ($phoneVerificationUnavailable)
-            <p>A confirmação pelo WhatsApp está desativada. A participação é permitida, mas a consulta individual pelo app depende da ativação desse canal.</p>
+        @if ($revealOnly)
+            @if ($canIssueReveal)
+                <p>Gere um código de uso único e envie em particular. Quem receber poderá consultar o resultado uma vez.</p>
+            @elseif (!$participant->first_revealed_at)
+                <p>O código de revelação ficará disponível após o sorteio, para quem tem um resultado individual.</p>
+            @endif
         @elseif ($verified && !$participant->identity_id)
             <p>{{ $requiresEmail ? 'A pessoa precisa confirmar o ingresso pelo e-mail cadastrado.' : 'A pessoa precisa confirmar o contato autorizado para esta participação.' }}</p>
         @endif
@@ -145,14 +153,16 @@
 
         @unless ($participant->identity_id)
             <div class="invite-actions">
+                @if (!$revealOnly || $canIssueReveal)
                 <form method="POST" action="{{ route('participants.invite.store', [$group, $participant, 'origem' => $origin], absolute: false) }}"
                       @if ($participant->hasActiveInvite()) onsubmit="return confirm('Substituir este convite?')" @endif>
                     @csrf
                     <button type="submit">
                         <svg class="invite-icon" aria-hidden="true"><use href="#invite-renew"/></svg>
-                        {{ $participant->hasActiveInvite() ? 'Substituir convite' : 'Gerar convite' }}
+                        {{ $revealOnly ? ($activeRevealCode ? 'Substituir código' : 'Gerar código de revelação') : ($participant->hasActiveInvite() ? 'Substituir convite' : 'Gerar convite') }}
                     </button>
                 </form>
+                @endif
                 @if ($participant->pwa_access_hash)
                     <form method="POST" action="{{ route('participants.invite.destroy', [$group, $participant, 'origem' => $origin], absolute: false) }}"
                           onsubmit="return confirm('Revogar este convite?')">

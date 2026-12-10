@@ -41,9 +41,13 @@ class ParticipantPwaController extends Controller
     public function verify(Request $request, ParticipantInvitation $invitations)
     {
         $data = $request->validate(
-            ['code' => ['required', 'string', 'regex:/\A(?:.{24}|[A-Za-z0-9]{48})\z/']],
+            ['code' => ['required', 'string', 'regex:/\A(?:.{24}|[A-Za-z0-9]{48}|'.ParticipantInvitation::REVEAL_CODE_PATTERN.')\z/']],
             ['code.required' => 'Informe seu código privado.', 'code.regex' => 'Código privado inválido.'],
         );
+        if (ParticipantInvitation::isRevealCode($data['code'])) {
+            return response()->view('amigo-secreto.pwa.one-time-result', $invitations->redeemRevealCode($data['code']));
+        }
+
         $participant = $invitations->redeem($data['code']);
 
         if (!$participant) {

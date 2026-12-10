@@ -26,13 +26,18 @@ class ParticipantRecoveryController extends Controller
                 SendParticipantRecovery::dispatch($email);
             } catch (\Throwable) {
                 Log::warning('Falha ao iniciar a recuperação de acesso do participante.');
+
+                return 'failed';
             }
         }, 900);
         if ($result === false) {
             return $response->withErrors(['email' => 'O limite de solicitações foi atingido. Aguarde até 15 minutos e tente novamente.']);
         }
+        if ($result === 'failed') {
+            return $response->withErrors(['email' => 'Não foi possível solicitar o link de acesso. Tente novamente em instantes.']);
+        }
 
-        $status = 'Se houver acesso associado a esse e-mail, você receberá a mensagem «Recupere seu acesso ao Amigo Secreto». Confira a caixa de entrada e o spam.';
+        $status = 'Link de acesso solicitado. Se houver acesso associado a esse e-mail, você receberá a mensagem «Recupere seu acesso ao Amigo Secreto». Confira a caixa de entrada e o spam.';
         if (app()->isLocal() && SendParticipantIdentityLink::mailTransport() === 'log') {
             $status = 'Neste ambiente local, o link elegível fica em storage/logs/laravel.log. Procure por «Recupere seu acesso ao Amigo Secreto» e confira o destinatário.';
         }

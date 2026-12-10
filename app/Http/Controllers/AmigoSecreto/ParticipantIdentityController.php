@@ -41,17 +41,17 @@ class ParticipantIdentityController extends Controller
         $data = $request->validate([
             'email' => ['required', 'email:rfc', 'max:255'],
             'invite' => ['nullable', 'string', 'regex:/\A[A-Za-z0-9]{24}\z/'],
-        ]);
+        ], ['email.email' => 'Informe um e-mail válido.']);
         $invite = $data['invite'] ?? null;
         $group = $invite ? Group::where('join_invite_hash', hash('sha256', $invite))->first() : null;
         if ($group && $group->draws()->where('status', 'completed')->exists()) {
             throw ValidationException::withMessages(['invite' => 'Este grupo já realizou o primeiro sorteio. As solicitações de ingresso estão encerradas.']);
         }
         if ($invite && !$invitations->isActiveIngressCode($invite)) {
-            throw ValidationException::withMessages(['invite' => 'O convite é inválido, expirou ou foi revogado. Peça um link válido ao organizador.']);
+            throw ValidationException::withMessages(['invite' => 'O convite pode ter sido usado, vencido ou revogado. Se já entrou no grupo, selecione Entrar por e-mail para receber um novo link.']);
         }
 
-        return $this->sendLink($data['email'], $invite, general: $group !== null);
+        return $this->sendLink($data['email'], $invite);
     }
 
     public function verify(Request $request, VerifiedParticipantIdentity $identities)
@@ -120,7 +120,11 @@ class ParticipantIdentityController extends Controller
     {
         [$identity, $member, $outcome] = $result;
         $request->session()->forget('participant_whatsapp');
-        ParticipantAccess::authenticate($request, $identity, $member ?? $identity->participants()->orderBy('id')->value('id'));
+        if ($member === null) {
+            $members = $identity->participants()->orderBy('id')->limit(2)->pluck('id');
+            $member = $members->count() === 1 ? $members->first() : null;
+        }
+        ParticipantAccess::authenticate($request, $identity, $member);
 
         if (in_array($outcome, ['submitted', 'updated'], true)) {
             return redirect()->route('participant.identity')->with('identity_status', $outcome === 'updated'
@@ -183,7 +187,7 @@ class ParticipantIdentityController extends Controller
         return $this->sendLink($data['new_email'], null, $identity->id, $identity->session_version);
     }
 
-    private function sendLink(string $email, ?string $invite, ?int $identityId = null, ?int $version = null, bool $general = false)
+    private function sendLink(string $email, ?string $invite, ?int $identityId = null, ?int $version = null)
     {
         $url = route('participant.identity').($invite ? '#ingresso='.$invite : '');
         $response = redirect()->to($url);
@@ -208,13 +212,13 @@ class ParticipantIdentityController extends Controller
         if ($result === false) {
             return $response->withErrors(['email' => 'O limite de solicitações foi atingido. Aguarde até 15 minutos antes de tentar novamente.']);
         }
-        if ($result === 'failed' && $general) {
+        if ($result === 'failed') {
             return $response->withErrors(['email' => 'Não foi possível solicitar o e-mail de confirmação. Tente novamente em instantes.']);
         }
 
         $status = $invite
-            ? 'Confira sua caixa de entrada e o spam. Se o e-mail corresponder ao convite, você receberá um link para confirmar o ingresso. Esta etapa precisa ser concluída antes de entrar no grupo.'
-            : 'Se o endereço for elegível, você receberá um link para confirmar o acesso.';
+            ? 'Link de confirmação solicitado. Se o e-mail corresponder ao convite, a mensagem chegará nesse endereço. Confira a caixa de entrada e o spam e abra o link para entrar no grupo.'
+            : 'Link de acesso solicitado. Se o e-mail estiver cadastrado, a mensagem chegará nesse endereço. Confira a caixa de entrada e o spam.';
         if (app()->isLocal() && SendParticipantIdentityLink::mailTransport() === 'log') {
             $status = 'Neste ambiente local, procure a mensagem mais recente destinada ao e-mail informado em storage/logs/laravel.log. Use o link dessa mensagem em até 15 minutos.';
         }
