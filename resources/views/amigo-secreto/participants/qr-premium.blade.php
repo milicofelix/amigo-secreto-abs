@@ -128,7 +128,9 @@
             </a>
         </div>
     @else
-        @if ($verified && !$participant->identity_id)
+        @if ($phoneVerificationUnavailable)
+            <p>A confirmação pelo WhatsApp está desativada. A participação é permitida, mas a consulta individual pelo app depende da ativação desse canal.</p>
+        @elseif ($verified && !$participant->identity_id)
             <p>{{ $requiresEmail ? 'A pessoa precisa confirmar o ingresso pelo e-mail cadastrado.' : 'A pessoa precisa confirmar o contato autorizado para esta participação.' }}</p>
         @endif
         @if (!$needsReplacement && $participant->hasActiveInvite() && !$participant->identity_id)

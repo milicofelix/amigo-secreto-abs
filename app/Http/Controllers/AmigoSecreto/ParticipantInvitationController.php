@@ -19,18 +19,21 @@ class ParticipantInvitationController extends Controller
         $origin = $this->getOrigin($request);
         $verified = $participant->requiresVerifiedIdentity();
         $requiresEmail = $verified && !$participant->identity_id && !ParticipantWhatsApp::enabled();
+        $phoneVerificationUnavailable = $requiresEmail && !$participant->drawVerificationEmailHash()
+            && $participant->drawVerificationPhoneHash();
         $needsReplacement = $verified && !$participant->identity_id && $participant->hasActiveInvite()
             && !$participant->invite_identity_hash && ($requiresEmail || !$participant->invite_identity_phone_hash);
         $code = !$participant->identity_id && !$needsReplacement && $participant->hasActiveInvite() ? $participant->invite_code : null;
         $url = $code ? ($verified ? route('participant.identity').'#ingresso=' : route('pwa.participant').'#convite=').$code : null;
         $qr = $url ? (new PngWriter())->write(QrCode::create($url)->setSize(430)->setMargin(20))->getDataUri() : null;
-        $phone = $url && $verified && $participant->invite_identity_hash ? ParticipantPhone::normalize($participant->whatsapp) : null;
+        $phone = $url && $verified ? ParticipantPhone::normalize($participant->whatsapp) : null;
+        $verificationContact = $participant->invite_identity_hash ? 'seu e-mail cadastrado' : 'seu celular cadastrado';
         $whatsAppShareUrl = $phone ? 'https://wa.me/'.$phone.'?text='.rawurlencode(
-            "Olá, {$participant->name}! Você recebeu um convite para o Amigo Secreto do grupo {$group->name}.\n\nAbra o link e confirme seu e-mail cadastrado para participar. Código de ingresso: {$code}\n{$url}"
+            "Olá, {$participant->name}! Você recebeu um convite para o Amigo Secreto do grupo {$group->name}.\n\nAbra o link e confirme {$verificationContact} para acessar o grupo. Código de ingresso: {$code}\n{$url}"
         ) : null;
 
         return response()->view('amigo-secreto.participants.qr-premium', compact(
-            'group', 'participant', 'verified', 'requiresEmail', 'needsReplacement', 'code', 'url', 'qr', 'whatsAppShareUrl', 'origin'
+            'group', 'participant', 'verified', 'requiresEmail', 'phoneVerificationUnavailable', 'needsReplacement', 'code', 'url', 'qr', 'whatsAppShareUrl', 'origin'
         ))->header('Cache-Control', 'private, no-store')
             ->header('Referrer-Policy', 'no-referrer');
     }

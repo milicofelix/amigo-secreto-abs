@@ -267,7 +267,38 @@ class AmigoSecretoVerifiedIdentityTest extends TestCase
         $this->assertNotNull($member->fresh()->organizer_response_at);
         $this->patchJson($decision, ['response' => 'declined'])->assertConflict()->assertJsonPath('status', 'confirmed');
         $this->postJson(route('draw.check', $group))->assertUnprocessable()
-            ->assertJsonPath('errors.draw.0', 'Há participantes confirmados com conta ainda não verificada. Peça que confirmem o contato pelo convite individual.');
+            ->assertJsonValidationErrors('draw');
+    }
+
+    public function test_organizer_can_draw_members_with_distinct_emails_before_they_verify(): void
+    {
+        Queue::fake();
+        $this->signInOrganizer();
+        $group = $this->ownedGroup(['name' => 'Grupo protegido']);
+        $group->forceFill(['participant_identity_required_at' => now()])->save();
+        $ana = $group->participants()->create(['name' => 'Ana', 'email' => 'ana@example.test']);
+        $bia = $group->participants()->create(['name' => 'Bia', 'email' => 'ana@example.test']);
+
+        foreach ([$ana, $bia] as $member) {
+            $this->patchJson(route('participants.respond', [$group, $member]), ['response' => 'confirmed'])
+                ->assertOk()->assertJsonPath('draw_blocked', true);
+        }
+        $this->postJson(route('draw.check', $group))->assertUnprocessable()->assertJsonValidationErrors('draw');
+        $bia->update(['email' => 'bia@example.test']);
+        $this->postJson(route('draw.check', $group))->assertOk();
+        $this->assertNull($ana->fresh()->expected_identity_hash);
+        $this->post(route('draw.store', $group))->assertRedirect(route('draw.show', $group));
+
+        $this->assertSame(2, $group->draws()->active()->sole()->assignments()->count());
+        $this->assertNull($ana->fresh()->identity_id);
+        $this->assertSame(Participant::emailLookupHash('ana@example.test'), $ana->fresh()->expected_identity_hash);
+        $code = app(ParticipantInvitation::class)->issue($ana);
+        $this->assertNotNull($code);
+        $this->assertNull(app(VerifiedParticipantIdentity::class)->issueLink('outro@example.test', hash('sha256', $code), null, null));
+        $this->post(route('pwa.participant.verify'), ['code' => $code])
+            ->assertRedirect(route('participant.identity').'#ingresso='.$code);
+        $this->verifyLink($this->token('ana@example.test', $code))->assertRedirect(route('pwa.participant'));
+        $this->get(route('pwa.participant'))->assertSee('Você tirou')->assertSee('Bia');
     }
 
     private function verifyLink(string $token, ?string $name = null)

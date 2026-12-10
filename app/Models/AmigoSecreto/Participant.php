@@ -5,6 +5,7 @@ namespace App\Models\AmigoSecreto;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Contracts\Encryption\DecryptException;
+use App\Services\ParticipantPhone;
 
 class Participant extends Model
 {
@@ -70,6 +71,22 @@ class Participant extends Model
     public function requiresVerifiedIdentity(): bool
     {
         return (bool) ($this->identity_id || $this->expected_identity_hash || $this->expected_identity_phone_hash || $this->group->participant_identity_required_at);
+    }
+
+    public function drawVerificationEmailHash(): ?string
+    {
+        if ($this->expected_identity_hash || $this->invite_identity_hash) {
+            return $this->expected_identity_hash ?? $this->invite_identity_hash;
+        }
+
+        return !$this->expected_identity_phone_hash && !$this->invite_identity_phone_hash
+            && filter_var($this->email, FILTER_VALIDATE_EMAIL) ? $this->email_lookup_hash : null;
+    }
+
+    public function drawVerificationPhoneHash(): ?string
+    {
+        return $this->expected_identity_phone_hash ?? $this->invite_identity_phone_hash
+            ?? ($this->drawVerificationEmailHash() ? null : ParticipantPhone::lookupHash($this->whatsapp));
     }
 
     public function identity()
