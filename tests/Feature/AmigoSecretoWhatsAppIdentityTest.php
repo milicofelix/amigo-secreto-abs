@@ -161,16 +161,22 @@ class AmigoSecretoWhatsAppIdentityTest extends TestCase
         $this->post($form, ['phone' => '11999990022', 'invite' => $invite])
             ->assertRedirect($inviteUrl)->assertSessionHasErrors('phone')->assertSessionMissing('participant_whatsapp');
         $this->assertDatabaseCount('participant_identity_links', 0);
+        $refresh = $qr.'?atualizar_codigos=1';
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
+        $this->get($refresh, $ajax)->assertOk()->assertSee('Nenhum código pendente');
         $this->post($form, ['phone' => '11999990011', 'invite' => $invite])->assertSessionHas('identity_status');
         $proof = ParticipantIdentityLink::sole();
         $pending = session('participant_whatsapp');
         $this->get($qr)->assertSee($proof->assistedReference())->assertSee('Código de 6 dígitos')
             ->assertViewHas('assistedRequests', fn ($requests) => str_starts_with($requests[0]['url'], 'https://wa.me/5511999990011?text='));
+        $this->get($refresh, $ajax)->assertOk()->assertViewIs('amigo-secreto.participants.whatsapp-requests')
+            ->assertSee($proof->assistedReference())->assertDontSee('QR Code do convite');
         $this->withSession(['participant_whatsapp' => null])->post($verify, ['otp' => $proof->assisted_code])
             ->assertSessionHasErrors('otp');
         $this->withSession(['participant_whatsapp' => $pending])->post($verify, ['otp' => $proof->assisted_code])
             ->assertRedirect(route('pwa.participant'))->assertSessionHas('participant_identity.assisted_member', $member->id);
         $this->assertDatabaseCount('participant_identity_links', 0);
+        $this->get($refresh, $ajax)->assertOk()->assertSee('Nenhum código pendente');
         $this->assertDatabaseHas('participant_identity_events', ['participant_id' => $member->id, 'type' => 'assisted_whatsapp_access']);
 
         $recovery = route('participant.identity', ['grupo' => $group->id]).'#whatsapp';
@@ -183,6 +189,7 @@ class AmigoSecretoWhatsAppIdentityTest extends TestCase
 
         Auth::logout();
         $this->get($qr)->assertRedirect(route('login'));
+        $this->get($refresh, $ajax)->assertUnauthorized();
         $this->post($verify, ['otp' => $proof->assisted_code])->assertRedirect(route('pwa.participant'));
         $this->get(route('participant.identity'))->assertSee($group->name)->assertDontSee($otherGroup->name);
         $this->post(route('participant.identity.select'), ['participant_id' => $other->id])->assertNotFound();

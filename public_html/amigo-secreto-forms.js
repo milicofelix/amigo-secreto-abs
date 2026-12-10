@@ -105,29 +105,30 @@
         });
     });
 
-    document.querySelectorAll('[data-copy-link]').forEach((container) => {
+    document.addEventListener('click', async (event) => {
+        const button = event.target.closest('button');
+        const container = button?.closest('[data-copy-link]');
+        if (!container) return;
+
         const input = container.querySelector('input');
-        const button = container.querySelector('button');
         const status = container.querySelector('[role="status"]');
         const label = container.dataset.copyLink || 'Link';
 
-        button.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(input.value);
+            status.textContent = `${label} copiado!`;
+        } catch {
+            input.focus();
+            input.select();
+            let copied = false;
             try {
-                await navigator.clipboard.writeText(input.value);
-                status.textContent = `${label} copiado!`;
+                copied = document.execCommand('copy');
             } catch {
-                input.focus();
-                input.select();
-                let copied = false;
-                try {
-                    copied = document.execCommand('copy');
-                } catch {
-                    // O texto selecionado continua disponível para cópia manual.
-                }
-                if (copied) button.focus();
-                status.textContent = copied ? `${label} copiado!` : `${label} selecionado. Use o comando Copiar do navegador.`;
+                // O texto selecionado continua disponível para cópia manual.
             }
-        });
+            if (copied) button.focus();
+            status.textContent = copied ? `${label} copiado!` : `${label} selecionado. Use o comando Copiar do navegador.`;
+        }
     });
 
     function originalValue(field) {

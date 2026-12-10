@@ -6,7 +6,8 @@
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/amigo-secreto-celebration.css') }}?v=1">
     <link rel="stylesheet" href="{{ asset('css/participant-invite.css') }}?v=1">
-    <script src="{{ asset('amigo-secreto-forms.js') }}?v=5" defer></script>
+    <script src="{{ asset('amigo-secreto-forms.js') }}?v=6" defer></script>
+    <script src="{{ asset('participant-invite.js') }}" defer></script>
 @endpush
 
 @section('content')
@@ -160,26 +161,14 @@
         <section id="codigos-whatsapp" class="invite-note" aria-labelledby="assisted-whatsapp-title">
             <div>
                 <h2 id="assisted-whatsapp-title">Códigos solicitados pelo WhatsApp</h2>
-                @forelse ($assistedRequests as $accessRequest)
-                    <p>Referência <strong>{{ $accessRequest['reference'] }}</strong> · Válido até {{ $accessRequest['expires']->format('H:i') }}</p>
-                    <div class="invite-block" data-copy-link="Código">
-                        <label for="whatsapp-code-{{ $loop->iteration }}">Código de 6 dígitos</label>
-                        <div class="invite-copy-field">
-                            <input id="whatsapp-code-{{ $loop->iteration }}" type="text" readonly value="{{ $accessRequest['code'] }}">
-                            <button type="button" aria-label="Copiar código de 6 dígitos"><svg class="invite-icon" aria-hidden="true"><use href="#invite-copy"/></svg></button>
-                        </div>
-                        <p class="invite-copy-status" role="status"></p>
-                    </div>
-                    <a class="button invite-share" href="{{ $accessRequest['url'] }}" target="_blank" rel="noopener noreferrer">
-                        <svg class="invite-icon" aria-hidden="true"><use href="#invite-whatsapp"/></svg> Abrir WhatsApp para enviar código
-                    </a>
-                @empty
-                    <p>Nenhum código pendente. No primeiro acesso, o participante precisa abrir o convite individual e informar o celular cadastrado. Atualize a lista depois que ele enviar a solicitação.</p>
-                @endforelse
-                @if ($assistedRequests)
-                    <p>Confira a referência com o participante e envie a mensagem na conversa com o número cadastrado.</p>
-                @endif
-                <form method="GET" action="{{ route('participants.qr', [$group, $participant], absolute: false) }}#codigos-whatsapp">
+                <p id="whatsapp-refresh-status" role="status" aria-atomic="true">
+                    @if (request()->boolean('atualizar_codigos'))
+                        Lista atualizada às {{ now()->format('H:i:s') }}.
+                    @endif
+                </p>
+                @include('amigo-secreto.participants.whatsapp-requests')
+                <form id="whatsapp-refresh" method="GET" action="{{ route('participants.qr', [$group, $participant], absolute: false) }}#codigos-whatsapp">
+                    <input type="hidden" name="atualizar_codigos" value="1">
                     @if ($origin)
                         <input type="hidden" name="origem" value="{{ $origin }}">
                     @endif
