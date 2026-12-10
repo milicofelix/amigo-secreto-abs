@@ -211,7 +211,7 @@ class ParticipantIdentityController extends Controller
     private function normalizePhone(string $number): string
     {
         return ParticipantPhone::normalize($number) ?? throw ValidationException::withMessages([
-            'phone' => 'Informe um celular com DDD ou um número internacional com + e o código do país.',
+            'phone' => 'Informe o DDD e os 9 dígitos do celular, como (11) 98899-8877. Para números brasileiros, o +55 é opcional.',
         ]);
     }
 
