@@ -8,7 +8,7 @@
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/amigo-secreto-celebration.css') }}?v=1">
     <link rel="stylesheet" href="{{ asset('css/participant-identity.css') }}?v=2">
-    <script src="{{ asset('participant-identity.js') }}?v=8" defer></script>
+    <script src="{{ asset('participant-identity.js') }}?v=9" defer></script>
 @endpush
 
 @section('content')
@@ -92,10 +92,15 @@
         </form>
     </div>
 
-    @if ($whatsAppEnabled)
-        <section id="identity-whatsapp" class="section">
+        <section id="identity-whatsapp" class="section" tabindex="-1">
             <h2>Acesso pelo WhatsApp</h2>
+            @unless ($whatsAppEnabled)
+                <p>O organizador envia o código ao celular cadastrado. Use o código no mesmo navegador em até 5 minutos.</p>
+            @endunless
             @if ($whatsAppPending)
+                @if ($whatsAppReference)
+                    <p>Referência da solicitação <strong>{{ $whatsAppReference }}</strong>. Informe essa referência ao organizador para ele localizar seu pedido.</p>
+                @endif
                 <form method="POST" action="{{ route('participant.identity.whatsapp.verify', absolute: false) }}">
                     @csrf
                     <label for="identity-otp">Código de 6 dígitos do WhatsApp</label>
@@ -108,20 +113,26 @@
                     <button>Confirmar código</button>
                 </form>
             @endif
-            <details id="identity-whatsapp-entry">
+            <details id="identity-whatsapp-entry" @if($errors->has('phone') || $whatsAppGroup) open @endif>
                 <summary>{{ $whatsAppPending ? 'Solicitar outro código pelo WhatsApp' : 'Receber código pelo WhatsApp' }}</summary>
                 <form id="identity-whatsapp-request" method="POST" action="{{ route('participant.identity.whatsapp', absolute: false) }}">
                     @csrf
+                    @if ($whatsAppGroup)
+                        <input name="group_id" type="hidden" value="{{ $whatsAppGroup }}">
+                    @endif
                     <label for="identity-phone">Seu celular com DDD</label>
                     <input id="identity-phone" name="phone" type="tel" autocomplete="tel" maxlength="32" required
                            placeholder="(11) 99999-9999">
                     <label for="identity-whatsapp-invite">Código de ingresso, se houver</label>
                     <input id="identity-whatsapp-invite" name="invite" type="text" autocomplete="off" maxlength="24">
-                    <button class="secondary">Enviar código pelo WhatsApp</button>
+                    @unless ($whatsAppEnabled)
+                        <p>Use o convite individual no primeiro acesso. Se já entrou no grupo, informe só seu celular.</p>
+                    @endunless
+                    <button class="secondary">{{ $whatsAppEnabled ? 'Enviar código pelo WhatsApp' : 'Solicitar código ao organizador' }}</button>
                 </form>
             </details>
+            <p id="identity-other-access" hidden><a href="{{ route('participant.identity', absolute: false) }}">Outras formas de acesso</a></p>
         </section>
-    @endif
 
     @if ($identity)
         <div id="identity-account">
@@ -158,6 +169,7 @@
             <section class="section" aria-labelledby="identity-account-title">
                 <h2 id="identity-account-title" class="identity-heading"><svg class="identity-icon" aria-hidden="true"><use href="#identity-account-icon"/></svg>Minha conta</h2>
                 <p class="identity-contact">Conta em uso <strong>{{ $identity->email ?? '+'.$identity->phone }}</strong></p>
+                @unless ($assisted)
                 <details class="identity-account-settings" @if($errors->has('new_email')) open @endif>
                     <summary>Alterar e-mail da conta</summary>
                     <p>Confirme o novo endereço pelo link enviado a ele. A troca mantém seus grupos e encerra as sessões anteriores.</p>
@@ -180,6 +192,7 @@
                         </form>
                     </details>
                 @endif
+                @endunless
             </section>
             <form class="section" method="POST" action="{{ route('pwa.participant.logout', absolute: false) }}">
                 @csrf

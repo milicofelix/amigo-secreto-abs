@@ -51,7 +51,7 @@ class VerifiedParticipantIdentity
         }, 3);
     }
 
-    public function issuePhoneCode(string $phone, string $challenge, ?string $inviteHash, ?int $identityId, ?int $version, int $expires): ?string
+    public function issuePhoneCode(string $phone, string $challenge, ?string $inviteHash, ?int $identityId, ?int $version, int $expires, ?Participant $assistedMember = null): ?string
     {
         if ($expires <= now()->timestamp || $this->eligibility(ParticipantPhone::hash($phone), $inviteHash, $identityId, true) === null) {
             return null;
@@ -59,22 +59,26 @@ class VerifiedParticipantIdentity
 
         $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         ParticipantIdentityLink::where('expires_at', '<=', now())->delete();
-        ParticipantIdentityLink::create([
+        $attributes = [
             'phone' => $phone, 'token_hash' => hash('sha256', $challenge),
             'otp_hash' => $this->phoneProof($challenge, $code), 'invite_hash' => $inviteHash,
             'identity_id' => $identityId, 'session_version' => $version, 'expires_at' => Carbon::createFromTimestamp($expires, config('app.timezone')),
-        ]);
+        ];
+        if ($assistedMember) {
+            $attributes += ['assisted_participant_id' => $assistedMember->id, 'assisted_code' => $code];
+        }
+        ParticipantIdentityLink::create($attributes);
 
         return $code;
     }
 
-    public function redeemPhone(string $challenge, string $code, ?ParticipantIdentity $sessionIdentity, ?string $name): array
+    public function redeemPhone(string $challenge, string $code, ?ParticipantIdentity $sessionIdentity, ?string $name, bool $assisted = false): array
     {
-        $result = DB::transaction(function () use ($challenge, $code, $sessionIdentity, $name) {
+        $result = DB::transaction(function () use ($challenge, $code, $sessionIdentity, $name, $assisted) {
             $link = ParticipantIdentityLink::where('token_hash', hash('sha256', $challenge))->whereNotNull('otp_hash')
                 ->where('expires_at', '>', now())->lockForUpdate()->first();
 
-            if (!$link || $link->otp_attempts >= 5) {
+            if (!$link || $link->otp_attempts >= 5 || $assisted !== ($link->assisted_participant_id !== null)) {
                 return null;
             }
             if (!hash_equals($link->otp_hash, $this->phoneProof($challenge, $code))) {
@@ -153,25 +157,34 @@ class VerifiedParticipantIdentity
         }
 
         [$participantId, $outcome] = $link->invite_hash
-            ? $this->join($identity, $link->invite_hash, $name, $byPhone, $whatsapp, $confirmationEmail)
+            ? $this->join($identity, $link->invite_hash, $name, $byPhone, $whatsapp, $confirmationEmail, $link->assisted_participant_id)
             : [null, null];
+        if ($link->assisted_participant_id) {
+            $member = $identity->participants()->find($link->assisted_participant_id);
+            if (!$member || $identity->email_hash || (!$link->invite_hash && $link->session_version !== $identity->session_version)) {
+                throw ValidationException::withMessages(['otp' => 'Este acesso assistido está indisponível. Solicite um novo código.']);
+            }
+            $participantId = $member->id;
+            $this->record('assisted_whatsapp_access', $identity->id, $member->group_id, $member->id);
+        }
         $link->delete();
 
-        return [$identity, $participantId, $outcome];
+        return [$identity, $participantId, $outcome, $link->assisted_participant_id !== null];
     }
 
-    private function join(ParticipantIdentity $identity, string $inviteHash, ?string $name, bool $byPhone, ?string $whatsapp, ?string $confirmationEmail): array
+    private function join(ParticipantIdentity $identity, string $inviteHash, ?string $name, bool $byPhone, ?string $whatsapp, ?string $confirmationEmail, ?int $assistedMember): array
     {
         $individual = Participant::where('pwa_access_hash', $inviteHash)->first();
         if ($individual) {
-            return $individual->group->withDrawLock(function (Group $group) use ($individual, $identity, $inviteHash, $byPhone) {
+            return $individual->group->withDrawLock(function (Group $group) use ($individual, $identity, $inviteHash, $byPhone, $assistedMember) {
                 $member = $group->participants()->lockForUpdate()->findOrFail($individual->id);
                 $expected = $byPhone ? $member->invite_identity_phone_hash : $member->invite_identity_hash;
                 $authenticated = $byPhone ? $identity->phone_hash : $identity->email_hash;
 
                 if (!$expected || !$authenticated || !hash_equals($expected, $authenticated) || $member->identity_id
                     || !$member->hasActiveInvite() || !hash_equals($member->pwa_access_hash, $inviteHash)
-                    || $group->participants()->where('identity_id', $identity->id)->exists()) {
+                    || $group->participants()->where('identity_id', $identity->id)->exists()
+                    || ($assistedMember && ($member->id !== $assistedMember || $member->invite_identity_hash || $identity->email_hash))) {
                     $this->reject('O convite está indisponível para esta conta. Confira o e-mail ou fale com o organizador.');
                 }
 
@@ -187,6 +200,10 @@ class VerifiedParticipantIdentity
 
                 return [$member->id, 'joined'];
             });
+        }
+
+        if ($assistedMember) {
+            $this->reject('O convite individual está indisponível. Solicite um novo código.');
         }
 
         $group = Group::where('join_invite_hash', $inviteHash)->first();

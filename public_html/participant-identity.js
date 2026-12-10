@@ -50,6 +50,7 @@
         const fragment = new URLSearchParams(location.hash.slice(1));
         const token = fragment.get('validar');
         const invite = fragment.get('ingresso');
+        const phoneAccess = fragment.get('canal') === 'whatsapp' || fragment.has('whatsapp');
 
         if (token && /^[A-Za-z0-9]{48}$/.test(token)) {
             const mode = fragment.get('modo');
@@ -70,6 +71,18 @@
             entry.hidden = true;
             if (whatsApp) whatsApp.hidden = true;
             if (account) account.hidden = true;
+        } else if (phoneAccess && whatsApp) {
+            confirmation.hidden = true;
+            entry.hidden = true;
+            whatsApp.hidden = false;
+            document.getElementById('identity-other-access').hidden = false;
+            if (invite && /^[A-Za-z0-9]{24}$/.test(invite)) {
+                document.getElementById('identity-whatsapp-request').elements.invite.value = invite;
+            }
+            if (!whatsApp.querySelector('input[name="otp"]')) {
+                document.getElementById('identity-whatsapp-entry').open = true;
+            }
+            whatsApp.focus();
         } else if (invite && /^[A-Za-z0-9]{24}$/.test(invite)) {
             confirmation.hidden = true;
             entry.hidden = false;
@@ -77,6 +90,7 @@
             inviteField.value = invite;
             if (whatsApp) {
                 whatsApp.hidden = false;
+                document.getElementById('identity-other-access').hidden = true;
                 document.getElementById('identity-whatsapp-request').elements.invite.value = invite;
             }
             selectTab(1);

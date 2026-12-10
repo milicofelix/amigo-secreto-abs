@@ -23,7 +23,7 @@ class ParticipantInvitation
         return $participant->requiresVerifiedIdentity()
             && !$participant->identity_id
             && !$participant->drawVerificationEmailHash()
-            && (!ParticipantWhatsApp::enabled() || !$participant->drawVerificationPhoneHash());
+            && !$participant->drawVerificationPhoneHash();
     }
 
     public static function isRevealCode(?string $code): bool
@@ -31,9 +31,9 @@ class ParticipantInvitation
         return $code !== null && preg_match('/\A'.self::REVEAL_CODE_PATTERN.'\z/', $code) === 1;
     }
 
-    public function issue(Participant $participant, bool $replace = false): ?string
+    public function issue(Participant $participant, bool $replace = false, bool $revealOnly = false): ?string
     {
-        return $participant->group->withDrawLock(function () use ($participant, $replace) {
+        return $participant->group->withDrawLock(function () use ($participant, $replace, $revealOnly) {
             $current = $participant->newQuery()->lockForUpdate()->findOrFail($participant->id);
             if ($current->identity_id) {
                 return null;
@@ -42,7 +42,7 @@ class ParticipantInvitation
                 return null;
             }
 
-            return $this->writeInvite($current);
+            return $this->writeInvite($current, $revealOnly);
         });
     }
 
@@ -103,7 +103,7 @@ class ParticipantInvitation
         });
     }
 
-    public function isActiveIngressCode(string $code): bool
+    public function isActiveIngressCode(string $code, bool $forEmail = false): bool
     {
         if (!preg_match('/\A[A-Za-z0-9]{24}\z/', $code)) {
             return false;
@@ -112,15 +112,21 @@ class ParticipantInvitation
         $hash = hash('sha256', $code);
 
         return Participant::withActiveInvite()->where('pwa_access_hash', $hash)->whereNull('identity_id')
-            ->where(function ($query) {
+            ->where(function ($query) use ($forEmail) {
                 $query->whereNotNull('invite_identity_hash');
-                if (ParticipantWhatsApp::enabled()) {
+                if (!$forEmail) {
                     $query->orWhereNotNull('invite_identity_phone_hash');
                 }
             })
             ->exists()
             || Group::where('join_invite_hash', $hash)->whereNotNull('participant_identity_required_at')
                 ->where('join_invite_expires_at', '>', now())->exists();
+    }
+
+    public function isPhoneOnlyIngressCode(string $code): bool
+    {
+        return Participant::withActiveInvite()->where('pwa_access_hash', hash('sha256', $code))
+            ->whereNull('identity_id')->whereNull('invite_identity_hash')->whereNotNull('invite_identity_phone_hash')->exists();
     }
 
     public function redeemRevealCode(string $code): array
@@ -157,9 +163,12 @@ class ParticipantInvitation
         ]);
     }
 
-    private function writeInvite(Participant $participant): string
+    private function writeInvite(Participant $participant, bool $revealOnly = false): string
     {
-        if ($this->usesOneTimeReveal($participant)) {
+        if ($revealOnly && (!$participant->requiresVerifiedIdentity() || $participant->drawVerificationEmailHash())) {
+            throw ValidationException::withMessages(['invite' => 'Use o convite com confirmação pelo e-mail autorizado.']);
+        }
+        if ($revealOnly || $this->usesOneTimeReveal($participant)) {
             $drawId = $participant->activeAssignments()->latest('id')->value('draw_id');
             if (!$drawId || $participant->first_revealed_at) {
                 throw ValidationException::withMessages(['invite' => $participant->first_revealed_at
@@ -188,10 +197,6 @@ class ParticipantInvitation
             $expected = $participant->email_lookup_hash;
             $expectedPhone = ParticipantPhone::lookupHash($participant->whatsapp);
         }
-        if ($verified && !$expected && !$whatsAppEnabled) {
-            throw ValidationException::withMessages(['invite' => 'Cadastre ou autorize um e-mail do participante para emitir o convite. A confirmação é feita pelo e-mail.']);
-        }
-
         if ($verified && !$expected && !$expectedPhone) {
             throw ValidationException::withMessages(['invite' => 'Cadastre um e-mail ou celular válido, ou autorize o contato legado pelo terminal.']);
         }
@@ -201,7 +206,7 @@ class ParticipantInvitation
             'pwa_access_hash' => hash('sha256', $code),
             'invite_code' => $code,
             'invite_identity_hash' => $expected,
-            'invite_identity_phone_hash' => $whatsAppEnabled ? $expectedPhone : null,
+            'invite_identity_phone_hash' => $whatsAppEnabled || !$expected ? $expectedPhone : null,
             'invite_expires_at' => $verified ? $participant->group->inviteExpiration() : now()->addDays(30),
             ...self::CLEAR_RECOVERY,
         ])->save();

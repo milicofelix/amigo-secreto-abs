@@ -27,7 +27,8 @@ class ParticipantAccess
         $session = $request->session()->get('participant_identity');
         if ($session && ($session['expires'] ?? 0) > now()->timestamp) {
             return Participant::where('identity_id', $session['id'])
-                ->whereHas('identity', fn ($identity) => $identity->where('session_version', $session['version']));
+                ->whereHas('identity', fn ($identity) => $identity->where('session_version', $session['version']))
+                ->when(isset($session['assisted_member']), fn ($query) => $query->whereKey($session['assisted_member']));
         }
 
         $legacy = $request->session()->get('pwa_participant');
@@ -36,10 +37,11 @@ class ParticipantAccess
             ->whereKey($legacy['id'] ?? 0)->where('pwa_access_hash', $legacy['hash'] ?? '');
     }
 
-    public static function authenticate(Request $request, ParticipantIdentity $identity, ?int $participantId): void
+    public static function authenticate(Request $request, ParticipantIdentity $identity, ?int $participantId, bool $assisted = false): void
     {
         if ($request->session()->has('pwa_participant') || ($request->session()->has('participant_identity')
-            && $request->session()->get('participant_identity.id') !== $identity->id)) {
+            && ($request->session()->get('participant_identity.id') !== $identity->id
+                || $request->session()->get('participant_identity.assisted_member') !== ($assisted ? $participantId : null)))) {
             self::revokePushDevice($request);
         }
         $request->session()->regenerate(true);
@@ -49,6 +51,7 @@ class ParticipantAccess
             'version' => $identity->session_version,
             'expires' => now()->addDays(30)->timestamp,
             'member' => $participantId,
+            'assisted_member' => $assisted ? $participantId : null,
         ]);
     }
 

@@ -52,7 +52,9 @@ class ParticipantPwaController extends Controller
 
         if (!$participant) {
             if ($invitations->isActiveIngressCode($data['code'])) {
-                return redirect()->to(route('participant.identity').'#ingresso='.$data['code']);
+                $channel = $invitations->isPhoneOnlyIngressCode($data['code']) ? '&canal=whatsapp' : '';
+
+                return redirect()->to(route('participant.identity').'#ingresso='.$data['code'].$channel);
             }
 
             throw ValidationException::withMessages(['code' => 'Código inválido, já utilizado, revogado ou vencido. Se já faz parte do grupo, selecione Entrar por e-mail para solicitar um link de acesso.']);
@@ -71,9 +73,15 @@ class ParticipantPwaController extends Controller
 
     public function logout(Request $request)
     {
+        $assistedGroup = $request->session()->has('participant_identity.assisted_member')
+            ? $request->attributes->get('pwa.participant')?->group_id : null;
         ParticipantAccess::revokePushDevice($request);
         $request->session()->forget(['pwa_participant', 'participant_identity', 'participant_whatsapp']);
         $request->session()->regenerate(true);
+
+        if ($assistedGroup) {
+            return redirect()->to(route('participant.identity', ['grupo' => $assistedGroup]).'#whatsapp');
+        }
 
         return redirect()->route('pwa.participant');
     }

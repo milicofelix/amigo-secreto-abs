@@ -6,6 +6,7 @@ use App\Models\AmigoSecreto\ParticipantIdentityLink;
 use App\Services\ParticipantInvitation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Tests\Concerns\HasOrganizerGroups;
 use Tests\TestCase;
@@ -29,8 +30,8 @@ class AmigoSecretoWhatsAppIdentityTest extends TestCase
             ->assertViewHas('whatsAppShareUrl', fn ($url) => str_starts_with($url, 'https://wa.me/5511999990011?text=')
                 && str_contains(rawurldecode($url), route('participant.identity').'#ingresso='.$code));
         $this->assertNull($member->fresh()->invite_identity_phone_hash);
-        $this->get(route('participant.identity'))->assertDontSee('Acesso pelo WhatsApp');
-        $this->post(route('participant.identity.whatsapp'), ['phone' => '11999990011', 'invite' => $code])->assertStatus(503);
+        $this->post(route('participant.identity.whatsapp'), ['phone' => '11999990011', 'invite' => $code])->assertRedirect();
+        $this->assertDatabaseCount('participant_identity_links', 0);
         Http::assertNothingSent();
     }
 
@@ -49,7 +50,7 @@ class AmigoSecretoWhatsAppIdentityTest extends TestCase
         $this->post($form, ['phone' => '11999990022', 'invite' => $invite])->assertRedirect();
         Http::assertNothingSent();
         $this->post(route('pwa.participant.verify'), ['code' => $invite])
-            ->assertRedirect(route('participant.identity').'#ingresso='.$invite)
+            ->assertRedirect(route('participant.identity').'#ingresso='.$invite.'&canal=whatsapp')
             ->assertSessionMissing('participant_identity')->assertSessionMissing('pwa_participant');
         Http::assertNothingSent();
         $this->post($form, ['phone' => '+55 (11) 99999-0011', 'invite' => $invite])->assertRedirect();
@@ -96,7 +97,7 @@ class AmigoSecretoWhatsAppIdentityTest extends TestCase
         $this->patchJson(route('participants.respond', [$group, $other]), ['response' => 'confirmed'])
             ->assertOk()->assertJsonPath('draw_blocked', false);
         $this->get(route('groups.edit', $group))->assertOk()->assertSee('Quem só tem celular pode participar do sorteio.');
-        $this->post(route('participants.invite.store', [$group, $member]))->assertSessionHasErrors('invite');
+        $this->post(route('participants.invite.store', [$group, $member]), ['reveal_only' => '1'])->assertSessionHasErrors('invite');
         $this->postJson(route('draw.check', $group))->assertOk();
         $this->post(route('draw.store', $group))->assertRedirect(route('draw.show', $group));
         $this->assertNull($member->fresh()->identity_id);
@@ -126,7 +127,7 @@ class AmigoSecretoWhatsAppIdentityTest extends TestCase
         $this->post(route('draw.store', $group))->assertRedirect(route('draw.show', $group));
 
         $inviteRoute = route('participants.invite.store', [$group, $member]);
-        $this->post($inviteRoute)->assertSessionHas('invite_status');
+        $this->post($inviteRoute, ['reveal_only' => '1'])->assertSessionHas('invite_status');
         $code = $member->fresh()->invite_code;
         $this->get(route('participants.qr', [$group, $member]))->assertSee('#convite='.$code);
         $this->assertNull($member->fresh()->first_revealed_at);
@@ -137,7 +138,52 @@ class AmigoSecretoWhatsAppIdentityTest extends TestCase
         $this->assertNotNull($member->fresh()->first_revealed_at);
         $this->get(route('draw.show', $group))->assertSee('Consultou em');
         $this->post($verify, ['code' => $code])->assertSessionHasErrors('code');
-        $this->post($inviteRoute)->assertSessionHasErrors('invite');
+        $this->post($inviteRoute, ['reveal_only' => '1'])->assertSessionHasErrors('invite');
+    }
+
+    public function test_assisted_whatsapp_can_join_and_recover_only_the_requested_group(): void
+    {
+        $this->fakeWhatsApp();
+        config(['services.whatsapp.auth_enabled' => false]);
+        $this->signInOrganizer();
+        $group = $this->ownedGroup(['name' => 'Grupo com acesso assistido']);
+        $group->forceFill(['participant_identity_required_at' => now()])->save();
+        $otherGroup = $this->ownedGroup(['name' => 'Outro grupo']);
+        $member = $group->participants()->create(['name' => 'Ana', 'whatsapp' => '11999990011']);
+        $qr = route('participants.qr', [$group, $member]);
+        $form = route('participant.identity.whatsapp');
+        $verify = route('participant.identity.whatsapp.verify');
+        $invite = app(ParticipantInvitation::class)->issue($member);
+
+        $this->post($form, ['phone' => '11999990022', 'invite' => $invite])->assertRedirect();
+        $this->assertDatabaseCount('participant_identity_links', 0);
+        $this->post($form, ['phone' => '11999990011', 'invite' => $invite])->assertSessionHas('identity_status');
+        $proof = ParticipantIdentityLink::sole();
+        $pending = session('participant_whatsapp');
+        $this->get($qr)->assertSee($proof->assistedReference())
+            ->assertViewHas('assistedRequests', fn ($requests) => str_starts_with($requests[0]['url'], 'https://wa.me/5511999990011?text='));
+        $this->withSession(['participant_whatsapp' => null])->post($verify, ['otp' => $proof->assisted_code])
+            ->assertSessionHasErrors('otp');
+        $this->withSession(['participant_whatsapp' => $pending])->post($verify, ['otp' => $proof->assisted_code])
+            ->assertRedirect(route('pwa.participant'))->assertSessionHas('participant_identity.assisted_member', $member->id);
+        $this->assertDatabaseCount('participant_identity_links', 0);
+        $this->assertDatabaseHas('participant_identity_events', ['participant_id' => $member->id, 'type' => 'assisted_whatsapp_access']);
+
+        $recovery = route('participant.identity', ['grupo' => $group->id]).'#whatsapp';
+        $this->post(route('pwa.participant.logout'))->assertRedirect($recovery)->assertSessionMissing('participant_identity');
+        $other = $otherGroup->participants()->create(['name' => 'Outra participação']);
+        $other->forceFill(['identity_id' => $member->fresh()->identity_id])->save();
+        $this->post($form, ['phone' => '11999990011', 'group_id' => $group->id])->assertRedirect($recovery);
+        $proof = ParticipantIdentityLink::sole();
+        $this->assertSame($member->id, $proof->assisted_participant_id);
+
+        Auth::logout();
+        $this->get($qr)->assertRedirect(route('login'));
+        $this->post($verify, ['otp' => $proof->assisted_code])->assertRedirect(route('pwa.participant'));
+        $this->get(route('participant.identity'))->assertSee($group->name)->assertDontSee($otherGroup->name);
+        $this->post(route('participant.identity.select'), ['participant_id' => $other->id])->assertNotFound();
+        $this->post(route('participant.identity.email'), ['new_email' => 'outra@example.test'])->assertForbidden();
+        Http::assertNothingSent();
     }
 
     public function test_expired_challenges_and_a_sixth_attempt_cannot_authenticate(): void
