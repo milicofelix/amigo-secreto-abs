@@ -33,12 +33,19 @@ class ParticipantIdentityController extends Controller
             ->where('identity_id', $identity->id)->where('status', 'pending')->get() : collect();
 
         $whatsAppEnabled = ParticipantWhatsApp::enabled();
-        $whatsAppPending = $request->session()->get('participant_whatsapp.expires', 0) > now()->timestamp;
-        $whatsAppReference = $request->session()->get('participant_whatsapp.reference');
+        $whatsApp = $request->session()->get('participant_whatsapp', []);
+        $whatsAppPending = ($whatsApp['expires'] ?? 0) > now()->timestamp;
+        if ($whatsAppPending && !empty($whatsApp['assisted'])) {
+            $whatsAppPending = ParticipantIdentityLink::where('token_hash', hash('sha256', $whatsApp['challenge']))
+                ->whereNotNull('assisted_participant_id')->where('expires_at', '>', now())
+                ->where('otp_attempts', '<', 5)->exists();
+        }
+        $whatsAppReference = $whatsAppPending ? ($whatsApp['reference'] ?? null) : null;
+        $whatsAppInvite = $whatsApp['invite'] ?? null;
         $whatsAppGroup = max(0, $request->integer('grupo'));
 
         return view('amigo-secreto.pwa.identity', compact('identity', 'members', 'pending', 'assisted', 'whatsAppEnabled',
-            'whatsAppPending', 'whatsAppReference', 'whatsAppGroup'));
+            'whatsAppPending', 'whatsAppReference', 'whatsAppInvite', 'whatsAppGroup'));
     }
 
     public function requestLink(Request $request, ParticipantInvitation $invitations)
@@ -112,41 +119,41 @@ class ParticipantIdentityController extends Controller
 
         $inviteHash = isset($data['invite']) ? hash('sha256', $data['invite']) : null;
         $groupId = isset($data['group_id']) ? (int) $data['group_id'] : null;
-        $response = redirect()->to(route('participant.identity', array_filter(['grupo' => $groupId])).'#whatsapp');
+        $response = redirect()->to($inviteUrl ?? route('participant.identity', array_filter(['grupo' => $groupId])).'#whatsapp');
         $allowed = RateLimiter::attempt('verified-participant-whatsapp:'.ParticipantPhone::hash($phone), 3,
-            function () use ($request, $assistance, $identities, $phone, $inviteHash, $groupId) {
-                if ($old = $request->session()->get('participant_whatsapp.challenge')) {
-                    ParticipantIdentityLink::where('token_hash', hash('sha256', $old))->delete();
-                }
+            function () use ($request, $assistance, $identities, $phone, $inviteHash, $groupId, $invite) {
                 $challenge = Str::random(48);
                 $expires = now()->addMinutes(5)->timestamp;
                 $member = $assistance->recipient($phone, $inviteHash, $groupId);
                 $issued = $member ? $identities->issuePhoneCode($phone, $challenge, $inviteHash, null, $member->identity?->session_version, $expires, $member) : null;
-                if ($inviteHash && !$issued) {
-                    $request->session()->forget('participant_whatsapp');
+                if (!$issued) {
+                    return 'code_unavailable';
+                }
 
-                    return 'invite_unavailable';
+                if ($old = $request->session()->get('participant_whatsapp.challenge')) {
+                    ParticipantIdentityLink::where('token_hash', hash('sha256', $old))->delete();
                 }
 
                 $request->session()->put('participant_whatsapp', [
                     'challenge' => $challenge, 'expires' => $expires, 'assisted' => true,
                     'reference' => strtoupper(substr(hash('sha256', $challenge), 0, 6)),
+                    'invite' => $invite,
                 ]);
             }, 900);
 
-        if ($allowed === 'invite_unavailable') {
-            return redirect()->to($inviteUrl)->withErrors([
-                'phone' => 'Não foi possível gerar o código com estes dados. Abra o convite individual vigente e confirme com o organizador qual celular foi cadastrado.',
+        if ($allowed === 'code_unavailable') {
+            return $response->withErrors([
+                'phone' => $inviteHash
+                    ? 'Nenhum código foi gerado. Abra o convite individual vigente e confirme com o organizador qual celular foi cadastrado.'
+                    : 'Nenhum código foi gerado. Se é seu primeiro acesso, abra o link privado do convite para preencher o código de ingresso. Se já entrou, confira o celular cadastrado e use o link de retorno do seu grupo.',
             ]);
         }
         if (!$allowed) {
-            return ($inviteUrl ? redirect()->to($inviteUrl) : $response)
+            return $response
                 ->withErrors(['phone' => 'Muitas solicitações para este celular. Aguarde até 15 minutos antes de tentar novamente.']);
         }
 
-        return $response->with('identity_status', $inviteHash
-            ? 'Código solicitado. Aguarde o envio manual pelo organizador.'
-            : 'Se o celular estiver vinculado ao grupo, o organizador poderá enviar o código pelo WhatsApp. No primeiro acesso, use o convite individual.');
+        return $response->with('identity_status', 'Código gerado e disponível em Gerenciar convite. Aguarde o envio pelo organizador.');
     }
 
     public function changePhone(Request $request)

@@ -125,7 +125,8 @@
                            placeholder="(11) 98899-8877" aria-describedby="identity-phone-help" data-phone-br>
                     <p id="identity-phone-help">Digite o DDD e os 9 dígitos do celular.</p>
                     <label for="identity-whatsapp-invite">Código do convite individual (primeiro acesso)</label>
-                    <input id="identity-whatsapp-invite" name="invite" type="text" autocomplete="off" maxlength="24">
+                    <input id="identity-whatsapp-invite" name="invite" type="text" autocomplete="off" maxlength="24"
+                           value="{{ $whatsAppInvite }}">
                     @unless ($whatsAppEnabled)
                         <p>Use o convite individual no primeiro acesso. Se já entrou no grupo, informe só seu celular.</p>
                     @endunless
