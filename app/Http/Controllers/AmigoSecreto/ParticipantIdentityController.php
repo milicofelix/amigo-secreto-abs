@@ -9,6 +9,7 @@ use App\Models\AmigoSecreto\Group;
 use App\Models\AmigoSecreto\Participant;
 use App\Models\AmigoSecreto\ParticipantJoinRequest;
 use App\Models\AmigoSecreto\ParticipantIdentityLink;
+use App\Services\AssistedParticipantWhatsApp;
 use App\Services\ParticipantAccess;
 use App\Services\ParticipantInvitation;
 use App\Services\ParticipantPhone;
@@ -25,15 +26,19 @@ class ParticipantIdentityController extends Controller
     public function show(Request $request)
     {
         $identity = $request->attributes->get('participant.identity');
-        $members = $identity?->participants()->with('group:id,name')->orderBy('id')->get() ?? collect();
+        $assisted = $request->session()->has('participant_identity.assisted_member');
+        $members = $identity ? ParticipantAccess::members($request)->with('group:id,name')->orderBy('id')->get() : collect();
 
-        $pending = $identity ? ParticipantJoinRequest::with('group:id,name')
+        $pending = $identity && !$assisted ? ParticipantJoinRequest::with('group:id,name')
             ->where('identity_id', $identity->id)->where('status', 'pending')->get() : collect();
 
         $whatsAppEnabled = ParticipantWhatsApp::enabled();
-        $whatsAppPending = $whatsAppEnabled && $request->session()->get('participant_whatsapp.expires', 0) > now()->timestamp;
+        $whatsAppPending = $request->session()->get('participant_whatsapp.expires', 0) > now()->timestamp;
+        $whatsAppReference = $request->session()->get('participant_whatsapp.reference');
+        $whatsAppGroup = max(0, $request->integer('grupo'));
 
-        return view('amigo-secreto.pwa.identity', compact('identity', 'members', 'pending', 'whatsAppEnabled', 'whatsAppPending'));
+        return view('amigo-secreto.pwa.identity', compact('identity', 'members', 'pending', 'assisted', 'whatsAppEnabled',
+            'whatsAppPending', 'whatsAppReference', 'whatsAppGroup'));
     }
 
     public function requestLink(Request $request, ParticipantInvitation $invitations)
@@ -47,7 +52,11 @@ class ParticipantIdentityController extends Controller
         if ($group && $group->draws()->where('status', 'completed')->exists()) {
             throw ValidationException::withMessages(['invite' => 'Este grupo já realizou o primeiro sorteio. As solicitações de ingresso estão encerradas.']);
         }
-        if ($invite && !$invitations->isActiveIngressCode($invite)) {
+        if ($invite && !$invitations->isActiveIngressCode($invite, forEmail: true)) {
+            if ($invitations->isPhoneOnlyIngressCode($invite)) {
+                return redirect()->to(route('participant.identity').'#ingresso='.$invite.'&canal=whatsapp')
+                    ->with('identity_status', 'Este convite usa o celular cadastrado. Solicite o código pelo WhatsApp.');
+            }
             throw ValidationException::withMessages(['invite' => 'O convite pode ter sido usado, vencido ou revogado. Se já entrou no grupo, selecione Entrar por e-mail para receber um novo link.']);
         }
 
@@ -64,7 +73,7 @@ class ParticipantIdentityController extends Controller
                 'confirmation_email' => ['nullable', 'email:rfc', 'max:255'],
             ]);
             $result = $identities->redeem(
-                $token, $request->attributes->get('participant.identity'), $data['name'] ?? null,
+                $token, $request->session()->has('participant_identity.assisted_member') ? null : $request->attributes->get('participant.identity'), $data['name'] ?? null,
                 $data['whatsapp'] ?? null, $data['confirmation_email'] ?? null
             );
         } catch (ValidationException $exception) {
@@ -80,20 +89,50 @@ class ParticipantIdentityController extends Controller
         return $this->complete($request, $result);
     }
 
-    public function requestPhone(Request $request)
+    public function requestPhone(Request $request, AssistedParticipantWhatsApp $assistance, VerifiedParticipantIdentity $identities)
     {
         $data = $request->validate([
             'phone' => ['required', 'string', 'max:32'],
             'invite' => ['nullable', 'string', 'regex:/\A[A-Za-z0-9]{24}\z/'],
+            'group_id' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        return $this->sendPhoneCode($request, $data['phone'], $data['invite'] ?? null);
+        if (ParticipantWhatsApp::enabled()) {
+            return $this->sendPhoneCode($request, $data['phone'], $data['invite'] ?? null);
+        }
+
+        $phone = $this->normalizePhone($data['phone']);
+        $inviteHash = isset($data['invite']) ? hash('sha256', $data['invite']) : null;
+        $groupId = isset($data['group_id']) ? (int) $data['group_id'] : null;
+        $response = redirect()->to(route('participant.identity', array_filter(['grupo' => $groupId])).'#whatsapp');
+        $allowed = RateLimiter::attempt('verified-participant-whatsapp:'.ParticipantPhone::hash($phone), 3,
+            function () use ($request, $assistance, $identities, $phone, $inviteHash, $groupId) {
+                if ($old = $request->session()->get('participant_whatsapp.challenge')) {
+                    ParticipantIdentityLink::where('token_hash', hash('sha256', $old))->delete();
+                }
+                $challenge = Str::random(48);
+                $expires = now()->addMinutes(5)->timestamp;
+                $member = $assistance->recipient($phone, $inviteHash, $groupId);
+                if ($member) {
+                    $identities->issuePhoneCode($phone, $challenge, $inviteHash, null, $member->identity?->session_version, $expires, $member);
+                }
+
+                $request->session()->put('participant_whatsapp', [
+                    'challenge' => $challenge, 'expires' => $expires, 'assisted' => true,
+                    'reference' => strtoupper(substr(hash('sha256', $challenge), 0, 6)),
+                ]);
+            }, 900);
+
+        return $allowed
+            ? $response->with('identity_status', 'Solicitação registrada. Se os dados corresponderem ao cadastro, o organizador poderá enviar o código pelo WhatsApp.')
+            : $response->withErrors(['phone' => 'Muitas solicitações para este celular. Aguarde até 15 minutos antes de tentar novamente.']);
     }
 
     public function changePhone(Request $request)
     {
         $identity = $request->attributes->get('participant.identity');
         abort_unless($identity, 401);
+        abort_if($request->session()->has('participant_identity.assisted_member'), 403);
         $data = $request->validate(['phone' => ['required', 'string', 'max:32']]);
 
         return $this->sendPhoneCode($request, $data['phone'], null, $identity->id, $identity->session_version);
@@ -101,7 +140,6 @@ class ParticipantIdentityController extends Controller
 
     public function verifyPhone(Request $request, VerifiedParticipantIdentity $identities)
     {
-        abort_unless(ParticipantWhatsApp::enabled(), 503);
         $data = $request->validate([
             'otp' => ['required', 'string', 'regex:/\A[0-9]{6}\z/'],
             'name' => ['nullable', 'string', 'max:255'],
@@ -110,21 +148,26 @@ class ParticipantIdentityController extends Controller
         if (!$pending || $pending['expires'] <= now()->timestamp) {
             throw ValidationException::withMessages(['otp' => 'Solicite um novo código neste navegador.']);
         }
+        $assisted = (bool) ($pending['assisted'] ?? false);
+        $manualMode = !ParticipantWhatsApp::enabled();
+        if ($assisted !== $manualMode) {
+            throw ValidationException::withMessages(['otp' => 'A forma de envio mudou. Solicite um novo código.']);
+        }
 
         return $this->complete($request, $identities->redeemPhone(
-            $pending['challenge'], $data['otp'], $request->attributes->get('participant.identity'), $data['name'] ?? null
+            $pending['challenge'], $data['otp'], $request->attributes->get('participant.identity'), $data['name'] ?? null, $assisted
         ));
     }
 
     private function complete(Request $request, array $result)
     {
-        [$identity, $member, $outcome] = $result;
+        [$identity, $member, $outcome, $assisted] = $result;
         $request->session()->forget('participant_whatsapp');
         if ($member === null) {
             $members = $identity->participants()->orderBy('id')->limit(2)->pluck('id');
             $member = $members->count() === 1 ? $members->first() : null;
         }
-        ParticipantAccess::authenticate($request, $identity, $member);
+        ParticipantAccess::authenticate($request, $identity, $member, $assisted);
 
         if (in_array($outcome, ['submitted', 'updated'], true)) {
             return redirect()->route('participant.identity')->with('identity_status', $outcome === 'updated'
@@ -143,10 +186,7 @@ class ParticipantIdentityController extends Controller
     private function sendPhoneCode(Request $request, string $number, ?string $invite, ?int $identityId = null, ?int $version = null)
     {
         abort_unless(ParticipantWhatsApp::enabled(), 503);
-        $phone = ParticipantPhone::normalize($number);
-        if (!$phone) {
-            throw ValidationException::withMessages(['phone' => 'Informe um celular com DDD ou um número internacional com + e o código do país.']);
-        }
+        $phone = $this->normalizePhone($number);
 
         $contactKey = 'verified-participant-whatsapp:'.ParticipantPhone::hash($phone);
         RateLimiter::attempt($contactKey, 3, function () use ($request, $phone, $invite, $identityId, $version) {
@@ -168,6 +208,13 @@ class ParticipantIdentityController extends Controller
         return redirect()->route('participant.identity')->with('identity_status', 'Se o celular for elegível, você receberá um código pelo WhatsApp.');
     }
 
+    private function normalizePhone(string $number): string
+    {
+        return ParticipantPhone::normalize($number) ?? throw ValidationException::withMessages([
+            'phone' => 'Informe um celular com DDD ou um número internacional com + e o código do país.',
+        ]);
+    }
+
     public function select(Request $request)
     {
         abort_unless($request->attributes->has('participant.identity'), 401);
@@ -182,6 +229,7 @@ class ParticipantIdentityController extends Controller
     {
         $identity = $request->attributes->get('participant.identity');
         abort_unless($identity, 401);
+        abort_if($request->session()->has('participant_identity.assisted_member'), 403);
         $data = $request->validate(['new_email' => ['required', 'email:rfc', 'max:255']]);
 
         return $this->sendLink($data['new_email'], null, $identity->id, $identity->session_version);

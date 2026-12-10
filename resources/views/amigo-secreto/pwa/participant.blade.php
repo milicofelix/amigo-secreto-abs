@@ -104,9 +104,7 @@
             <p><svg class="portal-icon" aria-hidden="true"><use href="#portal-info"/></svg> <span data-portal-switch-note></span></p>
             <button type="button" class="secondary"><svg class="portal-icon" aria-hidden="true"><use href="#portal-ticket" data-portal-switch-icon/></svg> <span data-portal-switch-label></span></button>
         </div>
-        @if (request()->attributes->has('participant.identity') || \App\Services\ParticipantWhatsApp::enabled())
-            <p><a href="{{ route('participant.identity', absolute: false) }}">Meus grupos e opções de acesso</a></p>
-        @endif
+        <p><a href="{{ route('participant.identity', absolute: false) }}#whatsapp">Entrar pelo WhatsApp</a></p>
     </div>
     @if ($participant)
         <div id="participant-session" @if ($showEntry) hidden @endif>

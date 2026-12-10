@@ -10,5 +10,5 @@
     <p class="mb-3">Quem ainda não verificou a conta deverá confirmar o contato pelo convite individual para consultar o resultado.</p>
 @endif
 @if ($whatsappAccessUnavailable)
-    <p class="mb-3">Quem só tem celular pode participar do sorteio. Com a confirmação por WhatsApp desativada, o organizador pode gerar um código de revelação de uso único após o sorteio.</p>
+    <p class="mb-3">Quem só tem celular pode participar do sorteio. Em Gerenciar convite, o organizador pode enviar pelo WhatsApp o código de acesso solicitado pelo participante.</p>
 @endif
