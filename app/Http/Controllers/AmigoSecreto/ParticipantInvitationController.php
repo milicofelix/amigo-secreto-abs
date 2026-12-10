@@ -14,26 +14,33 @@ use Illuminate\Http\Request;
 
 class ParticipantInvitationController extends Controller
 {
-    public function show(Request $request, Group $group, Participant $participant)
+    public function show(Request $request, Group $group, Participant $participant, ParticipantInvitation $invitations)
     {
         $origin = $this->getOrigin($request);
         $verified = $participant->requiresVerifiedIdentity();
         $requiresEmail = $verified && !$participant->identity_id && !ParticipantWhatsApp::enabled();
-        $phoneVerificationUnavailable = $requiresEmail && !$participant->drawVerificationEmailHash()
-            && $participant->drawVerificationPhoneHash();
+        $revealOnly = $invitations->usesOneTimeReveal($participant);
+        $revealCode = ParticipantInvitation::isRevealCode($participant->invite_code);
+        $revealDrawId = ($revealOnly || $revealCode) ? $participant->activeAssignments()->latest('id')->value('draw_id') : null;
+        $canIssueReveal = $revealDrawId && !$participant->first_revealed_at;
+        $activeRevealCode = $revealCode && $canIssueReveal && str_ends_with($participant->invite_code, '-'.$revealDrawId)
+            && $participant->hasActiveInvite() && !$participant->identity_id;
         $needsReplacement = $verified && !$participant->identity_id && $participant->hasActiveInvite()
-            && !$participant->invite_identity_hash && ($requiresEmail || !$participant->invite_identity_phone_hash);
+            && !$activeRevealCode && !$participant->invite_identity_hash && ($requiresEmail || !$participant->invite_identity_phone_hash);
         $code = !$participant->identity_id && !$needsReplacement && $participant->hasActiveInvite() ? $participant->invite_code : null;
-        $url = $code ? ($verified ? route('participant.identity').'#ingresso=' : route('pwa.participant').'#convite=').$code : null;
+        $url = $code ? ($verified && !$activeRevealCode ? route('participant.identity').'#ingresso=' : route('pwa.participant').'#convite=').$code : null;
         $qr = $url ? (new PngWriter())->write(QrCode::create($url)->setSize(430)->setMargin(20))->getDataUri() : null;
         $phone = $url && $verified ? ParticipantPhone::normalize($participant->whatsapp) : null;
         $verificationContact = $participant->invite_identity_hash ? 'seu e-mail cadastrado' : 'seu celular cadastrado';
+        $shareText = $activeRevealCode
+            ? "Abra o link e confirme a consulta quando estiver pronto. O resultado pode ser consultado uma única vez.\n{$url}"
+            : "Abra o link e confirme {$verificationContact} para acessar o grupo. Código de ingresso: {$code}\n{$url}";
         $whatsAppShareUrl = $phone ? 'https://wa.me/'.$phone.'?text='.rawurlencode(
-            "Olá, {$participant->name}! Você recebeu um convite para o Amigo Secreto do grupo {$group->name}.\n\nAbra o link e confirme {$verificationContact} para acessar o grupo. Código de ingresso: {$code}\n{$url}"
+            "Olá, {$participant->name}! Você recebeu um convite para o Amigo Secreto do grupo {$group->name}.\n\n".$shareText
         ) : null;
 
         return response()->view('amigo-secreto.participants.qr-premium', compact(
-            'group', 'participant', 'verified', 'requiresEmail', 'phoneVerificationUnavailable', 'needsReplacement', 'code', 'url', 'qr', 'whatsAppShareUrl', 'origin'
+            'group', 'participant', 'verified', 'requiresEmail', 'revealOnly', 'canIssueReveal', 'activeRevealCode', 'needsReplacement', 'code', 'url', 'qr', 'whatsAppShareUrl', 'origin'
         ))->header('Cache-Control', 'private, no-store')
             ->header('Referrer-Policy', 'no-referrer');
     }

@@ -25,7 +25,7 @@
         const joining = !inviteField.disabled;
         const alreadyRequested = joining && Boolean(code) && requestedInvite?.code === code && requestedInvite.email === email;
         requestSubmit.disabled = alreadyRequested;
-        requestLabel.textContent = alreadyRequested ? 'Link de confirmação solicitado' : joining ? 'Aceitar convite' : 'Enviar link de acesso';
+        requestLabel.textContent = alreadyRequested ? 'Link de confirmação solicitado' : joining ? 'Enviar link de confirmação' : 'Enviar link de acesso';
     }
 
     function selectTab(index) {
@@ -41,7 +41,7 @@
         document.getElementById('identity-entry-title').textContent = joining ? 'Use seu código de convite' : 'Receba um link de acesso';
         document.getElementById('identity-instructions').textContent = joining
             ? 'Informe o código e o e-mail de quem vai participar para receber o link de confirmação.'
-            : 'Informe o e-mail da sua conta para entrar e acompanhar seus grupos.';
+            : 'Já entrou no grupo? Informe o e-mail da sua conta para receber um novo link e acompanhar seus grupos.';
         document.getElementById('identity-guidance-icon').setAttribute('href', joining ? '#identity-ticket-icon' : '#identity-mail-icon');
         updateEntry();
     }

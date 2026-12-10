@@ -8,7 +8,7 @@
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/amigo-secreto-celebration.css') }}?v=1">
     <link rel="stylesheet" href="{{ asset('css/participant-identity.css') }}?v=2">
-    <script src="{{ asset('participant-identity.js') }}?v=7" defer></script>
+    <script src="{{ asset('participant-identity.js') }}?v=8" defer></script>
 @endpush
 
 @section('content')
@@ -36,9 +36,10 @@
 
     <form id="identity-confirmation" class="identity-entry" method="POST" action="{{ route('participant.identity.verify', absolute: false) }}" hidden>
         @csrf
-        <input name="token" type="hidden">
         <h2>Confirme seu acesso</h2>
         <p id="identity-confirmation-instructions">Confirme para acessar sua conta.</p>
+        <label for="identity-confirmation-token">Código de confirmação</label>
+        <input id="identity-confirmation-token" name="token" type="text" autocomplete="off" spellcheck="false" readonly>
         <div id="identity-join-fields" hidden>
             <label for="identity-confirmation-email">E-mail que recebeu este link</label>
             <input id="identity-confirmation-email" name="confirmation_email" type="email" autocomplete="off" maxlength="255"
@@ -59,7 +60,7 @@
     <div id="identity-entry" class="identity-entry">
         <div id="identity-tabs" class="identity-tabs" role="tablist" aria-label="Forma de acesso" hidden>
             <button id="identity-tab-email" type="button" role="tab" aria-selected="true" aria-controls="identity-request">
-                <svg class="identity-icon" aria-hidden="true"><use href="#identity-mail-icon"/></svg>Solicitar acesso
+                <svg class="identity-icon" aria-hidden="true"><use href="#identity-mail-icon"/></svg>Entrar por e-mail
             </button>
             <button id="identity-tab-invite" type="button" role="tab" aria-selected="false" aria-controls="identity-request" tabindex="-1">
                 <svg class="identity-icon" aria-hidden="true"><use href="#identity-ticket-icon"/></svg>Usar código de convite

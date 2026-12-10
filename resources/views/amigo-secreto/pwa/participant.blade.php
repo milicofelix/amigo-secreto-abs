@@ -7,7 +7,7 @@
 
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/participant-portal.css') }}?v=2">
-    <script src="{{ asset('pwa-participant.js') }}?v=11" defer></script>
+    <script src="{{ asset('pwa-participant.js') }}?v=12" defer></script>
 @endpush
 
 @section('content')
@@ -63,7 +63,7 @@
                 <div id="participant-email-content" class="participant-access-content">
                     <div class="portal-access-note">
                         <span class="portal-tile"><svg class="portal-icon" aria-hidden="true"><use href="#portal-envelope"/></svg></span>
-                        <div><h2>Acesso por e-mail</h2><p>Informe o e-mail cadastrado para receber seu link de acesso.</p></div>
+                        <div><h2>Acesso por e-mail</h2><p>Já entrou no grupo? Informe seu e-mail cadastrado para receber um novo link e voltar a qualquer momento.</p></div>
                     </div>
                     @if (session('recovery_status'))
                         <p class="notice" role="status">{{ session('recovery_status') }}</p>
@@ -84,16 +84,18 @@
                 <div id="participant-invite-content" class="participant-access-content">
                     <div class="portal-access-note">
                         <span class="portal-tile"><svg class="portal-icon" aria-hidden="true"><use href="#portal-ticket"/></svg></span>
-                        <div><h2>Acesso por convite</h2><p>Use o código que recebeu para solicitar ingresso ou abrir um convite antigo.</p></div>
+                        <div><h2>Acesso por convite</h2><p>Use o código que recebeu para solicitar ingresso ou consultar seu resultado com um código de revelação.</p></div>
                     </div>
                     <form method="POST" action="{{ route('pwa.participant.verify', absolute: false) }}">
                         @csrf
-                        <label for="participant-code">Código do convite</label>
-                        <input id="participant-code" name="code" type="text" autocomplete="off" required maxlength="48">
+                        <label for="participant-code">Código do convite ou de revelação</label>
+                        <input id="participant-code" name="code" type="text" autocomplete="off" required maxlength="48"
+                               data-reveal-pattern="{{ \App\Services\ParticipantInvitation::REVEAL_CODE_PATTERN }}">
                         @error('code')
                             <p class="error" role="alert">{{ $message }}</p>
                         @enderror
-                        <button type="submit"><svg class="portal-icon" aria-hidden="true"><use href="#portal-ticket"/></svg> Continuar com código</button>
+                        <p id="participant-reveal-notice" class="notice" hidden>O código será consumido ao mostrar o resultado. Anote o nome antes de fechar esta página.</p>
+                        <button type="submit"><svg class="portal-icon" aria-hidden="true"><use href="#portal-ticket"/></svg> <span id="participant-code-submit">Continuar com código</span></button>
                     </form>
                 </div>
             </details>

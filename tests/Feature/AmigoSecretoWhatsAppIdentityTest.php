@@ -96,11 +96,11 @@ class AmigoSecretoWhatsAppIdentityTest extends TestCase
         $this->patchJson(route('participants.respond', [$group, $other]), ['response' => 'confirmed'])
             ->assertOk()->assertJsonPath('draw_blocked', false);
         $this->get(route('groups.edit', $group))->assertOk()->assertSee('Quem só tem celular pode participar do sorteio.');
+        $this->post(route('participants.invite.store', [$group, $member]))->assertSessionHasErrors('invite');
         $this->postJson(route('draw.check', $group))->assertOk();
         $this->post(route('draw.store', $group))->assertRedirect(route('draw.show', $group));
         $this->assertNull($member->fresh()->identity_id);
         $this->assertNotNull($member->fresh()->expected_identity_phone_hash);
-        $this->post(route('participants.invite.store', [$group, $member]))->assertSessionHasErrors('invite');
         Http::assertNothingSent();
 
         config(['services.whatsapp.auth_enabled' => true]);
@@ -111,6 +111,33 @@ class AmigoSecretoWhatsAppIdentityTest extends TestCase
         $this->post(route('participant.identity.whatsapp'), ['phone' => '11999990011', 'invite' => $invite])->assertRedirect();
         $this->post(route('participant.identity.whatsapp.verify'), ['otp' => $this->lastCode()])->assertRedirect(route('pwa.participant'));
         $this->get(route('pwa.participant'))->assertSee('Você tirou')->assertSee('Bia');
+    }
+
+    public function test_manual_code_reveals_only_once_and_does_not_open_a_participant_session(): void
+    {
+        config(['services.whatsapp.auth_enabled' => false]);
+        $this->signInOrganizer();
+        $group = $this->ownedGroup(['name' => 'Grupo com código de revelação']);
+        $group->forceFill(['participant_identity_required_at' => now()])->save();
+        $member = $group->participants()->create(['name' => 'Ana', 'whatsapp' => '(11) 99999-0011']);
+        $other = $group->participants()->create(['name' => 'Bia', 'email' => 'bia@example.test']);
+        $this->patchJson(route('participants.respond', [$group, $member]), ['response' => 'confirmed'])->assertOk();
+        $this->patchJson(route('participants.respond', [$group, $other]), ['response' => 'confirmed'])->assertOk();
+        $this->post(route('draw.store', $group))->assertRedirect(route('draw.show', $group));
+
+        $inviteRoute = route('participants.invite.store', [$group, $member]);
+        $this->post($inviteRoute)->assertSessionHas('invite_status');
+        $code = $member->fresh()->invite_code;
+        $this->get(route('participants.qr', [$group, $member]))->assertSee('#convite='.$code);
+        $this->assertNull($member->fresh()->first_revealed_at);
+
+        $verify = route('pwa.participant.verify');
+        $this->post($verify, ['code' => $code])->assertOk()->assertSee('Você tirou Bia!')
+            ->assertSessionMissing('pwa_participant')->assertSessionMissing('participant_identity');
+        $this->assertNotNull($member->fresh()->first_revealed_at);
+        $this->get(route('draw.show', $group))->assertSee('Consultou em');
+        $this->post($verify, ['code' => $code])->assertSessionHasErrors('code');
+        $this->post($inviteRoute)->assertSessionHasErrors('invite');
     }
 
     public function test_expired_challenges_and_a_sixth_attempt_cannot_authenticate(): void
